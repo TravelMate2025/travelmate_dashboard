@@ -1,4 +1,5 @@
 "use client";
+import ProductOff from "@/components/shared/ProductOff";
 import React from "react";
 import PopularRoutesSection from "@/components/pages/flights-home/PopularRoutesSection";
 import CampaignsSection from "@/components/pages/flights-home/CampaignsSection";
@@ -20,4 +21,11 @@ const FlightsHomePage = () => (
   </div>
 );
 
-export default FlightsHomePage;
+// Flights pricing, home content and ticketing: hidden while flights are off
+const Page = () => (
+  <ProductOff product="flights">
+    <FlightsHomePage />
+  </ProductOff>
+);
+
+export default Page;

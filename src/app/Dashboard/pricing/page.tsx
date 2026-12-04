@@ -1,4 +1,5 @@
 "use client";
+import ProductOff from "@/components/shared/ProductOff";
 import React, { useState } from "react";
 import MarkupRulesSection from "@/components/pages/pricing/MarkupRulesSection";
 import CurrenciesSection from "@/components/pages/pricing/CurrenciesSection";
@@ -41,4 +42,11 @@ const PricingPage = () => {
   );
 };
 
-export default PricingPage;
+// Flights pricing, home content and ticketing: hidden while flights are off
+const Page = () => (
+  <ProductOff product="flights">
+    <PricingPage />
+  </ProductOff>
+);
+
+export default Page;
