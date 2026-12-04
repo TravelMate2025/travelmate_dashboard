@@ -94,6 +94,7 @@ const Partner = ({
       formData.append("description", newPartner.description);
       formData.append("category", newPartner.category.toString());
       formData.append("is_active", newPartner.is_active ? "true" : "false");
+      formData.append("website", (newPartner.website || "").trim()); // the logo links here on the website
 
       if (newPartner.logo instanceof File) {
         formData.append("logo", newPartner.logo);
@@ -139,6 +140,7 @@ const Partner = ({
       formData.append("description", updated.description);
       formData.append("category", updated.category.toString());
       formData.append("is_active", updated.is_active ? "true" : "false");
+      formData.append("website", (updated.website || "").trim()); // the logo links here on the website
 
       if (updated.logo instanceof File) {
         formData.append("logo", updated.logo);
@@ -210,6 +212,12 @@ const Partner = ({
   let serial = 1;
   return (
     <div className="space-y-6">
+      <p className="text-[13px] text-[#4E4F52] max-w-[720px]">
+        Partners listed here appear on the website&apos;s Our Partners page. Active partners with a logo also slide
+        in the &ldquo;Our partners&rdquo; strip above every page&apos;s footer (it stays hidden while there are none,
+        and stands still with fewer than five). A logo links to the partner&apos;s website when one is set. Turn a
+        partner off with Active to remove it from both.
+      </p>
       {showPartnerDetails && selectedPartner && (
         <PartnerDetails
           historyDetails={historyDetails}

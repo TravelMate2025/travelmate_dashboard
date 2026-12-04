@@ -173,6 +173,19 @@ const PartnerForm = ({
               />
             </div>
           </div>
+          <div className="mt-4 flex flex-col gap-1">
+            <label className="font-bold" htmlFor="partner-website">Website (optional)</label>
+            <input
+              id="partner-website"
+              name="website"
+              type="url"
+              placeholder="https://partner.com"
+              value={formData.website}
+              onChange={handleChange}
+              className="w-full border p-2 rounded"
+            />
+            <p className="text-xs text-gray-500">Where the partner&apos;s logo links to in the website&apos;s partners strip.</p>
+          </div>
           <div className="mt-4">
             <label className="font-bold">Description*</label>
             <textarea
@@ -187,6 +200,10 @@ const PartnerForm = ({
             <label className="font-bold text-sm text-gray-700">
               Partner Logo*
             </label>
+            <p className="text-xs text-gray-500">
+              Shown in the website&apos;s partners strip, about 176×84 px, in grey until hovered. Use a PNG or SVG with a
+              transparent background and little empty space around the logo.
+            </p>
 
             {/* Hidden file input */}
             <input

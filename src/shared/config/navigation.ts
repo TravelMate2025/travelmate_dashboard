@@ -1,12 +1,16 @@
+import { FEATURES, type Product } from "@/config/features";
+
 export type NavigationItem = {
   icon: string;
   label: string;
   href: string;
   iconActive: string;
   requiresSuperuser?: boolean;
+  /** Shown only while this product is switched on (src/config/features.ts) */
+  product?: Product;
 };
 
-export const navItems: NavigationItem[] = [
+const allNavItems: NavigationItem[] = [
   {
     icon: "/assets/icons/side-dashboard.svg",
     label: "Dashboard",
@@ -30,6 +34,34 @@ export const navItems: NavigationItem[] = [
     label: "CMS",
     href: "/Dashboard/cms",
     iconActive: "/assets/icons/a-sidebar-cms.svg",
+  },
+  {
+    icon: "/assets/icons/side-cms.svg",
+    label: "Pricing",
+    href: "/Dashboard/pricing",
+    product: "flights",
+    iconActive: "/assets/icons/a-sidebar-cms.svg",
+  },
+  {
+    icon: "/assets/icons/side-cms.svg",
+    label: "Flights Home",
+    href: "/Dashboard/flights-home",
+    product: "flights",
+    iconActive: "/assets/icons/a-sidebar-cms.svg",
+  },
+  {
+    icon: "/assets/icons/side-cms.svg",
+    label: "Flights Ticketing",
+    href: "/Dashboard/flights-ticketing",
+    product: "flights",
+    iconActive: "/assets/icons/a-sidebar-cms.svg",
+  },
+  {
+    icon: "/assets/icons/side-booking.svg",
+    label: "Ticketing Queue",
+    href: "/Dashboard/flights-ticketing-queue",
+    product: "flights",
+    iconActive: "/assets/icons/a-sidebar-booking.svg",
   },
   {
     icon: "/assets/icons/side-support.svg",
@@ -63,3 +95,8 @@ export const navItems: NavigationItem[] = [
     requiresSuperuser: true,
   },
 ];
+
+/** The menu, without the pages of products that are switched off. */
+export const navItems: NavigationItem[] = allNavItems.filter(
+  (item) => !item.product || FEATURES[item.product]
+);

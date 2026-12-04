@@ -48,6 +48,19 @@ const api = () => {
     reportExport: API_BASE + "/admin/reports/export/",
     reportSummary: API_BASE + "/admin/reports/summary/",
     cms: API_BASE + "/admin/commissions/",
+    // Flights/transfers pricing (backend core.applications.pricing, flights_plan.md F2b)
+    pricingMarkupRules: API_BASE + "/v2/admin/pricing/markup-rules",
+    pricingCurrencies: API_BASE + "/v2/admin/pricing/currencies",
+    pricingPreview: API_BASE + "/v2/admin/pricing/preview",
+    // Flights home sections (backend flights_plan.md F2d)
+    flightsPopularRoutes: API_BASE + "/v2/admin/flights/popular-routes",
+    flightsCampaigns: API_BASE + "/v2/admin/flights/campaigns",
+    flightsRouteFares: API_BASE + "/v2/admin/flights/route-fares",
+    // How orders reach the consolidator, super admins only (flights_plan.md F4)
+    flightsTicketingSettings: API_BASE + "/v2/admin/flights/ticketing-settings",
+    // Paid bookings waiting for tickets, and their actions (flights_plan.md F6)
+    flightsTicketingQueue: API_BASE + "/v2/admin/flights/bookings",
+    flightsConsolidatorQueue: API_BASE + "/v2/admin/flights/queue",
     upload: API_BASE + "/upload/",
     notification: API_BASE + "/notifications/",
     notificationBulkDelete: API_BASE + "/notifications/bulk-delete/",
