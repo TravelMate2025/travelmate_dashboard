@@ -1,4 +1,5 @@
 "use client";
+import ProductOff from "@/components/shared/ProductOff";
 import React from "react";
 import TicketingSettingsForm from "@/components/pages/flights-ticketing/TicketingSettingsForm";
 
@@ -14,4 +15,11 @@ const FlightsTicketingPage = () => (
   </div>
 );
 
-export default FlightsTicketingPage;
+// Flights pricing, home content and ticketing: hidden while flights are off
+const Page = () => (
+  <ProductOff product="flights">
+    <FlightsTicketingPage />
+  </ProductOff>
+);
+
+export default Page;
