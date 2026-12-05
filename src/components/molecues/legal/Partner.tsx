@@ -18,7 +18,44 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreVertical } from "lucide-react";
-import { showErrorToast } from "@/utils/toasters";
+import { showErrorToast, showSuccessToast } from "@/utils/toasters";
+
+/** Why the server refused a partner, in words staff can act on (the server
+ *  answers e.g. {"description": ["This field may not be blank."]}). */
+const FIELD_NAMES: Record<string, string> = {
+  name: "Name", description: "Description", website: "Website", logo: "Logo", category: "Category",
+};
+function partnerSaveError(error: unknown): string {
+  const response = (error as { response?: { status?: number; data?: unknown } })?.response;
+  if (!response) return "We couldn't reach the server. Check your connection and try again.";
+  if (response.status === 401 || response.status === 403) {
+    return "You don't have permission to manage partners. Content managers and super admins can.";
+  }
+  const data = response.data;
+  if (data && typeof data === "object") {
+    const record = data as Record<string, unknown>;
+    if (typeof record.detail === "string") return record.detail;
+    const lines = Object.entries(record).map(([field, value]) => {
+      const text = Array.isArray(value) ? value.join(" ") : String(value);
+      return `${FIELD_NAMES[field] ?? field}: ${text}`;
+    });
+    if (lines.length) return lines.join(" ");
+  }
+  return `The server couldn't save the partner (error ${response.status}). Please try again.`;
+}
+
+/** Checks the server would make, before sending (the form marks them with *). */
+function partnerFormProblem(p: Partners, isNew: boolean): string | null {
+  if (!p.name?.trim()) return "Add the partner's name.";
+  if (!p.category) return "Choose a category.";
+  if (!p.description?.trim()) return "Add a short description of the partner.";
+  if (isNew && !p.logo) return "Add the partner's logo.";
+  const website = (p.website || "").trim();
+  if (website && !/^https?:\/\/[^\s.]+\.[^\s]+$/i.test(website)) {
+    return "The website must be a full address starting with https://, for example https://partner.com.";
+  }
+  return null;
+}
 import { HistoryProps, Partners } from "@/app/Dashboard/cms/legal/page";
 import { PartnerCategory } from "@/app/Dashboard/cms/legal/page";
 import { fetchPartnersCategories } from "@/services/infopolicies";
@@ -83,8 +120,9 @@ const Partner = ({
     };
   }, [isOpenOptions]);
   const createpartner = async (newPartner: Partners) => {
-    if (!newPartner.name || !newPartner.category || !newPartner.logo) {
-      showErrorToast({ message: "Please fill in all required fields." });
+    const problem = partnerFormProblem(newPartner, true);
+    if (problem) {
+      showErrorToast({ message: "Partner not saved", description: problem, duration: 8000 });
       return;
     }
     try {
@@ -115,23 +153,22 @@ const Partner = ({
         onContentChange(updatedContent);
       }
       setShowAddPartnersModal(false);
+      showSuccessToast({ message: "Partner added", description: newPartner.is_active ? undefined : "It's switched off, so the website won't show it." });
       await getHistory?.();
     } catch (error: unknown) {
-      const errorMessage =
-        typeof error === "object" && error !== null && "message" in error
-          ? String((error as { message?: string }).message)
-          : "Unknown error";
-      console.log(
-        "Create partner error:",
-        error,
-        errorMessage
-      );
+      console.error("Create partner error:", error);
+      showErrorToast({ message: "Partner not saved", description: partnerSaveError(error), duration: 10000 });
     } finally {
       setLoadingSave(false);
     }
   };
 
   const updatePartner = async (updated: Partners) => {
+    const problem = partnerFormProblem(updated, false);
+    if (problem) {
+      showErrorToast({ message: "Changes not saved", description: problem, duration: 8000 });
+      return;
+    }
     try {
       setLoadingSave(true);
 
@@ -167,9 +204,11 @@ const Partner = ({
 
       setShowAddPartnersModal(false);
       setEditingPartner(null);
+      showSuccessToast({ message: "Partner updated" });
       await getHistory?.();
     } catch (err) {
       console.error("Update failed:", err);
+      showErrorToast({ message: "Changes not saved", description: partnerSaveError(err), duration: 10000 });
     } finally {
       setLoadingSave(false);
     }
