@@ -87,7 +87,8 @@ const PartnerForm = ({
     } else {
       onSubmit(formData);
     }
-     setFormData(defaultData);
+    // No reset here: a refused save keeps what was typed so it can be fixed.
+    // A saved partner closes the form, and the form starts empty when opened.
   };
 
   useEffect(() => {
@@ -270,6 +271,7 @@ const PartnerForm = ({
             <button
               className="bg-[#023E8A] flex items-center justify-center text-white p-2 rounded-md w-full cursor-pointer disabled:cursor-auto disabled:bg-gray-300 disabled:text-gray-500"
               onClick={handleSubmit}
+              disabled={loadingSave}
             >
               {loadingSave && <LoadingIcon />}
               <span className="pl-2"> Save</span>
