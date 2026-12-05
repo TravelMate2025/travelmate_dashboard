@@ -39,7 +39,7 @@ const PartnerDetails = ({
 
   return (
     <Dialog open={showPartnerDetails} onOpenChange={setShowPartnerDetails}>
-      <DialogContent className="w-full lg:max-w-md max-w-smrounded-lg bg-white shadow-2xl absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+      <DialogContent className="w-full lg:max-w-md max-w-sm rounded-lg bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Details</DialogTitle>
         </DialogHeader>
