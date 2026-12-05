@@ -115,7 +115,9 @@ const PartnerForm = ({
 
   return (
     <Dialog open={showAddPartnersModal} onOpenChange={setShowAddPartnersModal}>
-      <DialogContent className="w-full lg:max-w-4xl max-w-sm p-8 rounded-lg bg-white shadow-2xl absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+      {/* Stays on screen (fixed, from the dialog itself) and scrolls when the
+          filled form is taller than the window, so Save and Cancel stay reachable */}
+      <DialogContent className="w-full lg:max-w-4xl max-w-sm p-8 rounded-lg bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader className="text-justify">
           <DialogTitle className="text-xl font-bold text-[#181818]  text-justify">
             Add trusted Partners
