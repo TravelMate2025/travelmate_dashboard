@@ -129,10 +129,16 @@ const TicketingSettingsForm = () => {
               <div>
                 <label className={label} htmlFor="handoff_method">Handoff method</label>
                 <Field as="select" id="handoff_method" name="handoff_method" className={input}>
+                  <option value="manual">Staff send the PNR by hand</option>
                   <option value="queue">Place the booking on their queue</option>
                   <option value="owner_transfer">Transfer the booking to their office</option>
                   <option value="ticketing_office">Their office tickets it</option>
                 </Field>
+                <p className={hint}>
+                  {values.handoff_method === "manual"
+                    ? "A paid booking waits in the Ticketing Queue as \"To send\", and admins get a notification. You copy its details to one of the consolidators below and mark it sent. The office ID and queue aren't used."
+                    : "Our system hands every paid booking to the consolidator inside Amadeus, using the office ID and queue."}
+                </p>
               </div>
               <div>
                 <label className={label} htmlFor="consolidator_office_id">Consolidator office ID</label>

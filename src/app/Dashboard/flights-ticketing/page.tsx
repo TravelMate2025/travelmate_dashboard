@@ -2,6 +2,7 @@
 import ProductOff from "@/components/shared/ProductOff";
 import React from "react";
 import TicketingSettingsForm from "@/components/pages/flights-ticketing/TicketingSettingsForm";
+import ConsolidatorsSection from "@/components/pages/flights-ticketing/ConsolidatorsSection";
 
 /** Flights → Ticketing settings (flights_plan.md F4): how orders reach the
  *  consolidator. Super admins only; the backend enforces it. */
@@ -12,6 +13,8 @@ const FlightsTicketingPage = () => (
       <p className="text-[14px] text-[#4E4F52]">How bookings reach our consolidator for ticketing, and how long customers have to pay.</p>
     </div>
     <TicketingSettingsForm />
+    <div className="w-full h-[1px] bg-[#EBECED]" />
+    <ConsolidatorsSection />
   </div>
 );
 
