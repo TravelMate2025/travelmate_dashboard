@@ -6,13 +6,15 @@ import { pricingErrorMessage } from "@/hooks/api/pricing";
 import { showErrorToast, showSuccessToast } from "@/utils/toasters";
 import MarkTicketedDialog from "./MarkTicketedDialog";
 import ConfirmCancellationDialog from "./ConfirmCancellationDialog";
+import MarkSentDialog, { copyText } from "./MarkSentDialog";
+import ReleasePnrDialog from "./ReleasePnrDialog";
 
 const th = "px-3 py-3 text-left text-[12px] lg:text-[13px] font-[500] text-[#181818]";
 const td = "px-3 py-3 text-[12px] lg:text-[13px] text-[#181818] align-top";
 const FILTERS = [
   ["PAID,TICKETING", "Waiting for tickets", "Every paid booking that doesn't have all its e-tickets yet. The ones the airline will cancel soonest are at the top."],
   ["PAID", "Paid, not handed over", "Paid, but not sent to the consolidator yet. Normally this takes seconds; a booking that stays here has a handover problem (the reason is shown in red). Fix it in Flight ticketing settings, then use Hand over."],
-  ["TICKETING", "With the consolidator", "Sent to the consolidator and waiting for them to issue the tickets. We check Amadeus for the tickets automatically."],
+  ["TICKETING", "With the consolidator", "Sent to the consolidator and waiting for them to issue the tickets. We check Amadeus for the tickets automatically. With the manual handoff, bookings marked \"To send\" haven't been sent to anyone yet: send them first."],
   ["TICKETED", "Ticketed", "Every traveller has an e-ticket. Shows whether the void window is still open (the ticket was issued today): a cancellation now can be voided for a full refund."],
   ["CANCELLATION_REQUESTED", "Cancellations", "Ticketed bookings the customer asked to cancel. Ask the consolidator to void the ticket (same day) or refund it, then use Confirm cancellation with the amount they confirm. No money goes back until you do."],
 ] as const;
@@ -22,6 +24,9 @@ const ACTIONS = [
   ["Hand over", "Sends the booking to the consolidator again, using Flight ticketing settings. Use it after fixing a failed handover."],
   ["Enter tickets", "Type in the 13-digit ticket numbers when the consolidator sends them by email or their portal instead of through Amadeus. The customer is told they're ticketed."],
   ["Confirm cancellation", "Use it once the consolidator has voided or refunded the ticket. The amount you enter, less the Flutterwave fee (customers bear it), goes back to the customer through Flutterwave, and the booking is closed."],
+  ["Send", "Manual handoff: shows the booking's details (PNR, flights, travellers as on the passport, fare) to copy into your email or message to a consolidator, then records who you sent it to. Send again to switch to the other consolidator."],
+  ["Copy details", "Copies those details straight away, without opening Send."],
+  ["Release our PNR", "Only after a consolidator on another system has ticketed in theirs: cancels our own Amadeus booking so the airline doesn't hold the same people twice. The customer isn't refunded or told."],
 ] as const;
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
 const age = (iso: string | null) => {
@@ -31,7 +36,8 @@ const age = (iso: string | null) => {
 };
 const stateLabel = (r: QueueRow) =>
   r.state === "PAID" ? (r.handoff_error ? "Paid · handover failed" : "Paid · handing over")
-  : r.state === "TICKETING" ? (r.ticketing_status === "partially_ticketed" ? "Partly ticketed" : "With the consolidator")
+  : r.state === "TICKETING" && r.to_send ? "To send to a consolidator"
+  : r.state === "TICKETING" ? (r.ticketing_status === "partially_ticketed" ? "Partly ticketed" : r.sent ? `With ${r.sent.consolidator}` : "With the consolidator")
   : r.state === "TICKETED" ? "Ticketed"
   : r.state === "CANCELLATION_REQUESTED" ? (r.cancellation?.kind === "VOID" ? "Cancel · void the ticket" : "Cancel · airline refund")
   : r.state;
@@ -45,6 +51,8 @@ const TicketingQueue = () => {
   const [busy, setBusy] = useState<string | null>(null);
   const [marking, setMarking] = useState<QueueRow | null>(null);
   const [confirming, setConfirming] = useState<QueueRow | null>(null);
+  const [sending, setSending] = useState<QueueRow | null>(null);
+  const [releasing, setReleasing] = useState<QueueRow | null>(null);
   const [queue, setQueue] = useState<ConsolidatorQueueItem[] | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
 
@@ -126,8 +134,16 @@ const TicketingQueue = () => {
                   <div className="text-[#4E4F52]">{r.customer}</div>
                 </td>
                 <td className={td}>
-                  {stateLabel(r)}
+                  <span className={r.to_send ? "font-[600] text-[#B45309]" : ""}>{stateLabel(r)}</span>
                   {r.handoff_error && <div className="text-red-600 mt-1 max-w-[240px]">{r.handoff_error}</div>}
+                  {r.sent && (
+                    <div className="mt-1 text-[#4E4F52] max-w-[240px]">
+                      Sent by {r.sent.by}, {when(r.sent.at)}{r.sent.note ? ` · ${r.sent.note}` : ""}
+                    </div>
+                  )}
+                  {r.airline_reference && r.manual && <div className="mt-1 text-[#4E4F52]">Customer&apos;s reference <span className="font-mono">{r.airline_reference}</span></div>}
+                  {r.pnr_released && <div className="mt-1 text-[#4E4F52]">Our PNR released by {r.pnr_released.by}, {when(r.pnr_released.at)}</div>}
+                  {r.can_release_pnr && <div className="mt-1 text-[#B45309] max-w-[240px]">Our PNR still holds the seats: release it</div>}
                   {r.state === "TICKETED" && (
                     <div className={`mt-1 ${r.in_void_window ? "text-[#2D9C5E]" : "text-[#4E4F52]"}`}>
                       {r.in_void_window ? "Void window open (today)" : "Void window closed"}
@@ -158,8 +174,22 @@ const TicketingQueue = () => {
                         {busy === `${r.id}-handoff` ? "Handing over…" : "Hand over"}
                       </button>
                     )}
+                    {r.manual && r.state === "TICKETING" && (
+                      <>
+                        <button type="button" onClick={() => setSending(r)} title={ACTIONS[4][1]}
+                          className={r.to_send ? "bg-[#B45309] text-white rounded-[6px] px-3 py-1.5" : "border border-[#023E8A] text-[#023E8A] rounded-[6px] px-3 py-1.5"}>
+                          {r.to_send ? "Send" : "Send again"}
+                        </button>
+                        {r.send_details && (
+                          <button type="button" onClick={() => copyText(r.send_details!)} title={ACTIONS[5][1]} className="border border-[#023E8A] text-[#023E8A] rounded-[6px] px-3 py-1.5">Copy details</button>
+                        )}
+                      </>
+                    )}
                     {(r.state === "PAID" || r.state === "TICKETING") && (
                       <button type="button" onClick={() => setMarking(r)} title={ACTIONS[2][1]} className="bg-[#023E8A] text-white rounded-[6px] px-3 py-1.5">Enter tickets</button>
+                    )}
+                    {r.can_release_pnr && (
+                      <button type="button" onClick={() => setReleasing(r)} title={ACTIONS[6][1]} className="border border-red-600 text-red-600 rounded-[6px] px-3 py-1.5">Release our PNR</button>
                     )}
                     {r.state === "CANCELLATION_REQUESTED" && (
                       <button type="button" onClick={() => setConfirming(r)} title={ACTIONS[3][1]} className="bg-[#023E8A] text-white rounded-[6px] px-3 py-1.5">Confirm cancellation</button>
@@ -207,6 +237,9 @@ const TicketingQueue = () => {
         <ConfirmCancellationDialog row={confirming} onOpenChange={(o) => !o && setConfirming(null)} onSaved={load} />
       )}
 
+      {sending && <MarkSentDialog row={sending} onOpenChange={(o) => !o && setSending(null)} onSaved={load} />}
+      {releasing && <ReleasePnrDialog row={releasing} onOpenChange={(o) => !o && setReleasing(null)} onSaved={load} />}
+
       {marking && (
         <MarkTicketedDialog
           open
@@ -214,6 +247,7 @@ const TicketingQueue = () => {
           bookingId={marking.id}
           reference={marking.reference}
           travelerIds={Array.from({ length: marking.travelers }, (_, i) => String(i + 1))}
+          askReference={marking.manual && marking.sent?.system === "other"}
           onSaved={load}
         />
       )}

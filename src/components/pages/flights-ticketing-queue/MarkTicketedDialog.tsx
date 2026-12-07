@@ -11,14 +11,17 @@ type Props = {
   bookingId: string;
   reference: string;
   travelerIds: string[];
+  /** A consolidator on another system: ask for its own booking reference too. */
+  askReference?: boolean;
   onSaved: () => void;
 };
 
 const input = "w-full py-2.5 px-3 border-[#818489] border-[1px] rounded-[8px] outline-none bg-white font-mono";
 
 /** Staff enter ticket numbers the consolidator sent outside Amadeus (email, portal). */
-const MarkTicketedDialog = ({ open, onOpenChange, bookingId, reference, travelerIds, onSaved }: Props) => {
+const MarkTicketedDialog = ({ open, onOpenChange, bookingId, reference, travelerIds, askReference = false, onSaved }: Props) => {
   const [numbers, setNumbers] = useState<Record<string, string>>({});
+  const [airlineReference, setAirlineReference] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -28,7 +31,7 @@ const MarkTicketedDialog = ({ open, onOpenChange, bookingId, reference, traveler
     setError(null);
     const tickets = travelerIds.filter((t) => numbers[t]?.trim()).map((t) => ({ travelerId: t, number: numbers[t].trim() }));
     try {
-      const res = await TicketingQueueService.markTicketed(bookingId, tickets);
+      const res = await TicketingQueueService.markTicketed(bookingId, tickets, airlineReference.trim() || undefined);
       showSuccessToast({ message: res.result === "ticketed" ? "All travellers ticketed" : "Ticket numbers saved" });
       onSaved();
       onOpenChange(false);
@@ -53,6 +56,15 @@ const MarkTicketedDialog = ({ open, onOpenChange, bookingId, reference, traveler
               <input className={input} value={numbers[t] ?? ""} onChange={(e) => setNumbers({ ...numbers, [t]: e.target.value })} inputMode="numeric" />
             </label>
           ))}
+          {askReference && (
+            <label className="block">
+              <span className="block text-[14px] font-[500] text-[#181818] mb-1">Their booking reference</span>
+              <input className={input} value={airlineReference} maxLength={8} placeholder="e.g. QH8RTW" onChange={(e) => setAirlineReference(e.target.value)} />
+              <span className="block text-[12px] text-[#4E4F52] mt-1">
+                The consolidator rebooked in their own system, so this replaces ours: the customer uses it with the airline to manage the booking and check in.
+              </span>
+            </label>
+          )}
           {error && <p role="alert" className="text-[14px] text-red-600">{error}</p>}
           <div className="flex justify-end gap-3">
             <button type="button" onClick={() => onOpenChange(false)} className="text-[#023E8A] border-[1px] border-[#023E8A] font-[500] rounded-[8px] px-5 py-2.5">Cancel</button>

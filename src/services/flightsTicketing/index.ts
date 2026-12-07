@@ -6,7 +6,7 @@ import instance from "@/hooks/initializers/useAxiosDefaults";
 
 export type TicketingSettings = {
   consolidator_name: string;
-  handoff_method: "queue" | "owner_transfer" | "ticketing_office";
+  handoff_method: "queue" | "owner_transfer" | "ticketing_office" | "manual";
   queue_number: string;
   queue_category: string;
   consolidator_office_id: string;
@@ -67,6 +67,47 @@ export type QueueRow = {
   cancellation: { kind: "VOID" | "AIRLINE_REFUND" | string; reason: string; requested_at: string; estimate: string | null } | null;
   /** Flutterwave's fee on the payment, taken off every refund (customers bear it). */
   gateway_fee: string | null;
+  /** Manual handoff: staff send the PNR to a consolidator themselves. */
+  manual: boolean;
+  /** Manual, paid, not sent to anyone yet. */
+  to_send: boolean;
+  sent: SentTo | null;
+  /** The airline's (or the consolidator's) booking reference customers use. */
+  airline_reference: string | null;
+  pnr_released: { by: string; at: string } | null;
+  /** A consolidator on another system ticketed: our Amadeus PNR can be cancelled. */
+  can_release_pnr: boolean;
+  /** The text to paste to the consolidator (PNR, flights, travellers, fare). */
+  send_details: string | null;
+};
+
+export type SentTo = { consolidator_id: number; consolidator: string; system: "amadeus" | "other"; by: string; at: string; note: string };
+
+export type Consolidator = {
+  id: number;
+  name: string;
+  system: "amadeus" | "other";
+  contact: string;
+  office_id: string;
+  notes: string;
+  is_active: boolean;
+  updated_at: string;
+};
+export type ConsolidatorInput = Omit<Consolidator, "id" | "updated_at">;
+
+export const ConsolidatorService = {
+  async list() {
+    return (await instance.get<Consolidator[]>(env.api.flightsConsolidators)).data;
+  },
+  async create(input: ConsolidatorInput) {
+    return (await instance.post<Consolidator>(env.api.flightsConsolidators, input)).data;
+  },
+  async update(id: number, input: Partial<ConsolidatorInput>) {
+    return (await instance.patch<Consolidator>(`${env.api.flightsConsolidators}/${id}`, input)).data;
+  },
+  async remove(id: number) {
+    await instance.delete(`${env.api.flightsConsolidators}/${id}`);
+  },
 };
 
 export type QueuePage = { count: number; next: string | null; previous: string | null; results: QueueRow[] };
@@ -84,8 +125,18 @@ export const TicketingQueueService = {
   async handoff(id: string) {
     return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/handoff`, {}, { timeout: 120000 })).data;
   },
-  async markTicketed(id: string, tickets: { travelerId: string; number: string }[]) {
-    return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/mark-ticketed`, { tickets })).data;
+  /** airline_reference: the consolidator's own booking reference, when it rebooked in its system. */
+  async markTicketed(id: string, tickets: { travelerId: string; number: string }[], airline_reference?: string) {
+    const body = airline_reference ? { tickets, airline_reference } : { tickets };
+    return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/mark-ticketed`, body)).data;
+  },
+  /** Manual handoff: staff sent the PNR to this consolidator. */
+  async markSent(id: string, consolidator: number, note: string) {
+    return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/mark-sent`, { consolidator, note })).data;
+  },
+  /** A consolidator on another system ticketed in its own: cancel our Amadeus PNR (no refund). */
+  async releasePnr(id: string) {
+    return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/release-pnr`, {}, { timeout: 120000 })).data;
   },
   /** F8: the consolidator voided or refunded the ticket; refund this amount (currency paid) and close the booking. */
   async confirmCancellation(id: string, amount: string) {
