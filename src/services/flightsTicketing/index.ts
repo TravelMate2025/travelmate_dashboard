@@ -5,11 +5,11 @@ import instance from "@/hooks/initializers/useAxiosDefaults";
 // flights_plan.md F4). One record; super admins only.
 
 export type TicketingSettings = {
-  consolidator_name: string;
   handoff_method: "queue" | "owner_transfer" | "ticketing_office" | "manual";
+  /** Automatic handoff goes to this consolidator from the list (on Amadeus, with an office ID). */
+  automatic_consolidator: number | null;
   queue_number: string;
   queue_category: string;
-  consolidator_office_id: string;
   form_of_payment: "none" | "ACCOUNT" | "CASH" | "NONREFUNDABLE";
   ticketing_agreement_option: "DELAY_TO_CANCEL" | "DELAY_TO_QUEUE" | "CONFIRM";
   ticketing_deadline_hours: number;
