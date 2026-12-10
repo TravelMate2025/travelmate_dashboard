@@ -69,7 +69,8 @@ const toForm = (s: TicketingSettings): FormValues => ({
 
 const toPayload = (v: FormValues): TicketingSettingsInput => ({
   handoff_method: v.handoff_method,
-  automatic_consolidator: v.automatic_consolidator ? Number(v.automatic_consolidator) : null,
+  // Manual handoff uses no consolidator; the form may still hold an old (even removed) one
+  automatic_consolidator: v.handoff_method !== "manual" && v.automatic_consolidator ? Number(v.automatic_consolidator) : null,
   queue_number: v.queue_number.trim(),
   queue_category: v.queue_category.trim(),
   form_of_payment: v.form_of_payment,
