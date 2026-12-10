@@ -1,5 +1,5 @@
 "use client";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useState } from "react";
 import { Consolidator, ConsolidatorInput, ConsolidatorService } from "@/services/flightsTicketing";
 import { pricingErrorMessage } from "@/hooks/api/pricing";
 import { showErrorToast, showSuccessToast } from "@/utils/toasters";
@@ -15,26 +15,36 @@ const SYSTEMS = {
   other: "Another system: rebooks in its own. You enter their tickets and booking reference, then release our booking.",
 } as const;
 
-/** Flights → Ticketing settings → Consolidators: who staff send PNRs to by hand
- *  (handoff method "Staff send the PNR"). Any admin can see the list; only super
- *  admins change it (the backend enforces it). */
-const ConsolidatorsSection = () => {
-  const [list, setList] = useState<Consolidator[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+/** The backend's message without the field name ("Automatic handoff uses …"),
+ *  also for errors sent as a bare list or as non_field_errors. */
+export const apiMessage = (e: unknown): string => {
+  const data = (e as { response?: { data?: unknown } })?.response?.data;
+  if (Array.isArray(data)) return data.join(" ");
+  if (data && typeof data === "object") {
+    const first = Object.values(data as Record<string, unknown>)[0];
+    if (typeof first === "string") return first;
+    if (Array.isArray(first)) return first.join(" ");
+  }
+  return pricingErrorMessage(e);
+};
+
+type Props = {
+  list: Consolidator[] | null;
+  error: string | null;
+  reload: () => void;
+  /** The consolidator automatic handoff uses, if any: marked in the list. */
+  automaticId: number | null;
+};
+
+/** Flights → Ticketing settings → Consolidators: the one list of consolidators we
+ *  work with. Staff send PNRs to any of them by hand; one on Amadeus can also be
+ *  the one automatic handoff uses (chosen under "Handoff" below). Any admin can
+ *  see the list; only super admins change it (the backend enforces it). */
+const ConsolidatorsSection = ({ list, error, reload, automaticId }: Props) => {
   const [editing, setEditing] = useState<number | "new" | null>(null);
   const [form, setForm] = useState<ConsolidatorInput>(EMPTY);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-
-  const load = useCallback(async () => {
-    try {
-      setList(await ConsolidatorService.list());
-      setError(null);
-    } catch (e) {
-      setError(pricingErrorMessage(e));
-    }
-  }, []);
-  useEffect(() => { load(); }, [load]);
 
   const start = (c: Consolidator | null) => {
     setEditing(c ? c.id : "new");
@@ -56,9 +66,9 @@ const ConsolidatorsSection = () => {
       else if (editing !== null) await ConsolidatorService.update(editing, payload);
       showSuccessToast({ message: editing === "new" ? "Consolidator added" : "Consolidator saved" });
       setEditing(null);
-      load();
+      reload();
     } catch (err) {
-      setSaveError(pricingErrorMessage(err));
+      setSaveError(apiMessage(err));
     } finally {
       setSaving(false);
     }
@@ -68,9 +78,9 @@ const ConsolidatorsSection = () => {
     try {
       await ConsolidatorService.remove(c.id);
       showSuccessToast({ message: `${c.name} removed`, description: "If bookings were sent to them, they're switched off instead, so those bookings keep the name." });
-      load();
+      reload();
     } catch (err) {
-      showErrorToast({ message: "Not removed", description: pricingErrorMessage(err) });
+      showErrorToast({ message: "Not removed", description: apiMessage(err) });
     }
   };
 
@@ -80,8 +90,8 @@ const ConsolidatorsSection = () => {
         <div>
           <h2 id="consolidators-h" className="text-[16px] lg:text-[18px] font-semibold text-[#181818]">Consolidators</h2>
           <p className={hint}>
-            Who you send PNRs to by hand when the handoff method is &quot;Staff send the PNR&quot;. You choose one of them for each
-            booking in the Ticketing Queue. Only super admins can change this list.
+            Everyone who tickets for us. With &quot;Staff send the PNR by hand&quot; you choose one of them for each booking in the
+            Ticketing Queue. For automatic handoff, choose one on Amadeus under Handoff below. Only super admins can change this list.
           </p>
         </div>
         {editing === null && (
@@ -115,7 +125,7 @@ const ConsolidatorsSection = () => {
             <div>
               <label className={label} htmlFor="consolidator-office">Amadeus office ID (optional)</label>
               <input id="consolidator-office" className={input} value={form.office_id} maxLength={9} placeholder="e.g. LOSN82100" onChange={(e) => setForm({ ...form, office_id: e.target.value })} />
-              <p className={hint}>Only for a consolidator on Amadeus; for your records.</p>
+              <p className={hint}>Only for a consolidator on Amadeus. Needed if automatic handoff should go to them.</p>
             </div>
             <div className="md:col-span-2">
               <label className={label} htmlFor="consolidator-notes">Notes</label>
@@ -142,6 +152,11 @@ const ConsolidatorsSection = () => {
                 <p className="text-[14px] font-[600] text-[#181818]">
                   {c.name}
                   {!c.is_active && <span className="ml-2 text-[12px] font-[500] text-[#4E4F52]">(switched off)</span>}
+                  {c.id === automaticId && (
+                    <span className="ml-2 text-[12px] font-[500] text-[#023E8A] bg-[#E6EEF8] rounded px-2 py-0.5" title="Paid bookings are handed to them automatically">
+                      Automatic handoff
+                    </span>
+                  )}
                 </p>
                 <p className="text-[13px] text-[#4E4F52]">{c.system === "amadeus" ? "On Amadeus" : "Another system"}{c.contact ? ` · ${c.contact}` : ""}{c.office_id ? ` · ${c.office_id}` : ""}</p>
                 {c.notes && <p className="text-[13px] text-[#4E4F52] mt-1">{c.notes}</p>}
