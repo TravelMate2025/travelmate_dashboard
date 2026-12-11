@@ -47,7 +47,6 @@ const allNavItems: NavigationItem[] = [
     label: "Pricing",
     requires: "pricing",
     href: "/Dashboard/pricing",
-    product: "flights",
     iconActive: "/assets/icons/a-sidebar-cms.svg",
   },
   {
