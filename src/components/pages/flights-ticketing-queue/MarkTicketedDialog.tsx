@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { TicketingQueueService } from "@/services/flightsTicketing";
-import { pricingErrorMessage } from "@/hooks/api/pricing";
+import { ticketingErrorMessage } from "./errorMessage";
 import { showSuccessToast } from "@/utils/toasters";
 
 type Props = {
@@ -36,7 +36,7 @@ const MarkTicketedDialog = ({ open, onOpenChange, bookingId, reference, traveler
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      setError(pricingErrorMessage(err));
+      setError(ticketingErrorMessage(err));
     } finally {
       setSaving(false);
     }

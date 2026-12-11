@@ -2,7 +2,7 @@
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { QueueRow, TicketingQueueService } from "@/services/flightsTicketing";
-import { pricingErrorMessage } from "@/hooks/api/pricing";
+import { ticketingErrorMessage } from "./errorMessage";
 import { showSuccessToast } from "@/utils/toasters";
 
 type Props = { row: QueueRow; onOpenChange: (open: boolean) => void; onSaved: () => void };
@@ -22,7 +22,7 @@ const ReleasePnrDialog = ({ row, onOpenChange, onSaved }: Props) => {
       onSaved();
       onOpenChange(false);
     } catch (err) {
-      setError(pricingErrorMessage(err));
+      setError(ticketingErrorMessage(err));
     } finally {
       setSaving(false);
     }
