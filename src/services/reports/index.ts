@@ -16,6 +16,7 @@ type CombinedRow = {
   label: string;
   bookings: number;
   revenue?: number;
+  earned?: number;
 };
 
 type SummaryRow = {
@@ -25,6 +26,11 @@ type SummaryRow = {
   booking_growth_percentage: number;
   total_revenue?: number;
   revenue_growth_percentage?: number;
+  total_customers?: number;
+  total_earned?: number;
+  earned_growth_percentage?: number;
+  unconverted_bookings?: number;
+  earned_not_recorded_bookings?: number;
 };
 
 export const exportStats = (queryString = "") =>
