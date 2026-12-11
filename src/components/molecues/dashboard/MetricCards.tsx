@@ -1,90 +1,35 @@
 import React from "react";
-import { TimeFilterDropdown } from "@/app/Dashboard/page";
-import { Bookings } from "@/app/Dashboard/page";
-import { UsersProps } from "@/app/Dashboard/page";
-import { RevenueProps } from "@/app/Dashboard/page";
-import { StatCard } from "@/app/Dashboard/page";
+import { HomeSummary, StatCard, TimeFilterDropdown } from "@/app/Dashboard/page";
+
+const naira = (value?: number) => {
+  const n = Number(value || 0);
+  if (Math.abs(n) >= 1_000_000) return `₦${(n / 1_000_000).toFixed(1)}M`;
+  return new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(n);
+};
+
+/** The home figures for the chosen period, from Report & Analytics (naira at the payment day's rate). */
 const Statistics = ({
-  bookings,
-  revenue,
-  users,
+  summary,
   selectedOption,
   setSelectedOption,
-  isSuperadmin,
 }: {
-  bookings: Bookings;
-  revenue: RevenueProps | null;
-  users: UsersProps;
+  summary: HomeSummary | null;
   selectedOption: string;
   setSelectedOption: (value: string) => void;
-  isSuperadmin?: boolean;
-}) => {
-  const NGNNaira = new Intl.NumberFormat("en-NG", {
-    style: "currency",
-    currency: "NGN",
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
-
-  function formatMoney(number: number) {
-    if (Math.abs(number) >= 1000000) {
-      return (number / 1000000).toFixed(1) + "M";
-    }
-    return number?.toLocaleString();
-  }
-
-  return (
-    <div className="flex justify-between items-start flex-col-reverse lg:flex-row gap-y-4 lg:gap-0 px-3 ">
-      <div className="space-y-6">
-        <TimeFilterDropdown
-          selectedOption={selectedOption}
-          setSelectedOption={setSelectedOption}
-        />
-        <div className="grid grid-cols-3 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          <StatCard
-            title="Users"
-            value={users?.total_normal_users?.toLocaleString() || "0"}
-            color="#50AC79"
-            icon="/assets/icons/ana-users.svg"
-            smColor="#D5EBDF"
-          />
-          <StatCard
-            title="Bookings"
-            value={bookings?.total_bookings?.toLocaleString() || "0"}
-            color="#023E8A"
-            icon="/assets/icons/ana-bookings.svg"
-            smColor="#CCD8E8"
-          />
-          {isSuperadmin && (
-            <StatCard
-              title="Revenue"
-              value={
-                revenue
-                  ? Math.abs(revenue?.total_revenue) >= 1000000
-                    ? `₦${formatMoney(revenue.total_revenue)}`
-                    : NGNNaira.format(revenue.total_revenue)
-                  : "₦0"
-              }
-              color="#FF6F1E"
-              icon="/assets/icons/ana-revenue.svg"
-              smColor="#FFCFB4"
-            />
-          )}
-        </div>
-      </div>
-      {isSuperadmin && (
-        <div className="space-y-2">
-          <p className="text-sm lg:text-base font-semibold text-[#181818]">
-            Total Revenue
-          </p>
-
-          <h1 className="text-2xl font-semibold text-[#023E8A]">
-            {revenue ? NGNNaira.format(Number(revenue.total_revenue)) : "₦0"}
-          </h1>
-        </div>
-      )}
+}) => (
+  <div className="space-y-4 px-3">
+    <TimeFilterDropdown selectedOption={selectedOption} setSelectedOption={setSelectedOption} />
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-6">
+      <StatCard title="New users" value={(summary?.total_users ?? 0).toLocaleString()} icon="/assets/icons/ana-users.svg" />
+      <StatCard title="Paid bookings" value={(summary?.total_bookings ?? 0).toLocaleString()} icon="/assets/icons/ana-bookings.svg" />
+      <StatCard title="Customers paid" value={naira(summary?.total_revenue)} icon="/assets/icons/ana-revenue.svg" />
+      <StatCard title="What we earned" value={naira(summary?.total_earned)} icon="/assets/icons/ana-revenue.svg" />
     </div>
-  );
-};
+    <p className="text-[12px] text-[#4E4F52]">
+      For the period chosen, in naira at the exchange rate of the day each customer paid; refunds taken off. &quot;What we
+      earned&quot; is our markup on flights. Full details on Report &amp; Analytics.
+    </p>
+  </div>
+);
 
 export default Statistics;

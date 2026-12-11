@@ -18,10 +18,14 @@ const Activity = ({
     setIsMounted(true);
   }, []);
 
-  const NGNNaira = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "NGN",
-  });
+  // Each booking in the currency the customer paid in
+  const money = (amount: string | number, currency: string) => {
+    try {
+      return new Intl.NumberFormat("en-GB", { style: "currency", currency: currency || "NGN" }).format(Number(amount));
+    } catch {
+      return `${currency} ${Number(amount).toLocaleString()}`;
+    }
+  };
 
   return (
     <div className="bg-white h-full lg:p-6 rounded-2xl overflow-y-auto p-3">
@@ -30,6 +34,7 @@ const Activity = ({
           <h1 className="lg:text-lg text-sm font-medium text-[#181818]">
             Recent Activities
           </h1>
+          <span className="sr-only">The latest bookings customers paid for</span>
           <div
             className="flex items-center space-x-2 cursor-pointer"
             onClick={() => router.push("/Dashboard/bookings")}
@@ -42,13 +47,14 @@ const Activity = ({
           {loading ? (
             <Loading />
           ) : activity.length === 0 ? (
-            <p className="text-center mt-auto">No recent activities</p>
+            <p className="text-center mt-auto">No paid bookings yet</p>
           ) : (
             activity.map((act, i) => (
               <div
                 key={i}
                 className="flex md:justify-center justify-between lg:gap-24 gap-16 w-full items-center cursor-pointer hover:bg-[#f1f1f1] rounded-xl py-2 lg:px-3 px-2"
-                onClick={() => router.push("/Dashboard/user")}
+                onClick={() => router.push(act.link || "/Dashboard/bookings")}
+                title={`Open booking ${act.booking_reference}`}
               >
                 <div className="flex items-center space-x-3 lg:w-[200px] w-full">
                   <img
@@ -62,19 +68,22 @@ const Activity = ({
                 </div>
                 <p className="lg:text-sm text-xs text-[#181818]">
                   {act.booking_type}
+                  {act.status === "Cancelled" && <span className="ml-2 text-[#B45309]">Cancelled</span>}
                 </p>
                 <div className="flex items-center ml-auto space-x-2">
                   <div className="text-right">
                     <p className="lg:text-sm text-xs text-[#181818]">
-                      {NGNNaira.format(act.amount)}
+                      {money(act.amount, act.currency)}
                     </p>
                     <p className="lg:text-sm text-xs text-[#9B9EA4]">
                       {isMounted
-                        ? new Date(act.date).toLocaleTimeString([], {
+                        ? new Date(act.date).toLocaleString("en-GB", {
+                            day: "numeric",
+                            month: "short",
                             hour: "2-digit",
                             minute: "2-digit",
                           })
-                        : "--:--"}
+                        : "--"}
                     </p>
                   </div>
                   <img

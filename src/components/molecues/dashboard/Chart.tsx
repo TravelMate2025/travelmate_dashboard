@@ -20,7 +20,10 @@ const Chart = ({ weeklyData }: { weeklyData: WeeklyDataPoint[] }) => {
   return (
     <div className="bg-white lg:px-6 px-2 py-6 rounded-2xl overflow-hidden h-full flex flex-col">
       <div className="flex justify-between items-center mb-4">
-        <h2 className="lg:text-xl text-sm font-semibold">Booking Trends</h2>
+        <div>
+          <h2 className="lg:text-xl text-sm font-semibold">Booking Trends</h2>
+          <p className="text-[12px] text-[#4E4F52]">What customers paid, by product, in naira.</p>
+        </div>
         <div className="hidden lg:block">
           <Legend />
         </div>
@@ -52,10 +55,11 @@ const Chart = ({ weeklyData }: { weeklyData: WeeklyDataPoint[] }) => {
               }
             />
 
-            <Tooltip />
+            <Tooltip formatter={(value) => new Intl.NumberFormat("en-NG", { style: "currency", currency: "NGN", maximumFractionDigits: 0 }).format(Number(value))} />
             <Line
               type="monotone"
               dataKey="flight"
+              name="Flights"
               stroke="#FF6D00"
               strokeWidth={2}
               dot={{ r: 4 }}
@@ -63,6 +67,7 @@ const Chart = ({ weeklyData }: { weeklyData: WeeklyDataPoint[] }) => {
             <Line
               type="monotone"
               dataKey="hotel"
+              name="Hotels"
               stroke="#00C853"
               strokeWidth={2}
               dot={{ r: 4 }}
@@ -70,6 +75,7 @@ const Chart = ({ weeklyData }: { weeklyData: WeeklyDataPoint[] }) => {
             <Line
               type="monotone"
               dataKey="car"
+              name="Transfers"
               stroke="#2962FF"
               strokeWidth={2}
               dot={{ r: 4 }}
@@ -104,7 +110,7 @@ export const Legend = () => {
       <div className="flex space-x-1 items-center cursor-pointer ">
         <img src="/assets/icons/ana-car.svg" alt="" className="" />
         <span className="text-[12px] font-[500] leading-[100%] text-[#181818]  ">
-          Car
+          Transfer
         </span>
       </div>
     </div>
