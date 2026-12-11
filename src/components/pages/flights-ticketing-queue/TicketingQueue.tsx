@@ -13,8 +13,9 @@ const th = "px-3 py-3 text-left text-[12px] lg:text-[13px] font-[500] text-[#181
 const td = "px-3 py-3 text-[12px] lg:text-[13px] text-[#181818] align-top";
 const FILTERS = [
   ["PAID,TICKETING", "Waiting for tickets", "Every paid booking that doesn't have all its e-tickets yet. The ones the airline will cancel soonest are at the top."],
-  ["PAID", "Paid, not handed over", "Paid, but not sent to the consolidator yet. Normally this takes seconds; a booking that stays here has a handover problem (the reason is shown in red). Fix it in Flight ticketing settings, then use Hand over."],
-  ["TICKETING", "With the consolidator", "Sent to the consolidator and waiting for them to issue the tickets. We check Amadeus for the tickets automatically. With the manual handoff, bookings marked \"To send\" haven't been sent to anyone yet: send them first."],
+  ["TO_SEND", "To send", "Paid bookings a staff member still has to send to a consolidator (\"Staff send the PNR by hand\"). Press Send, pass the details to one of the consolidators, then mark it sent. Send these first: the ones the airline will cancel soonest are at the top."],
+  ["WITH_CONSOLIDATOR", "With the consolidator", "Sent to a consolidator and waiting for them to issue the tickets. We check Amadeus for the tickets automatically; when they send ticket numbers another way, use Enter tickets."],
+  ["PAID", "Paid, not handed over", "Should stay empty. Paid, but the system couldn't pass the booking on (the reason is shown in red), usually because of Flight ticketing settings. Fix it there, then use Hand over."],
   ["TICKETED", "Ticketed", "Every traveller has an e-ticket. Shows whether the void window is still open (the ticket was issued today): a cancellation now can be voided for a full refund."],
   ["CANCELLATION_REQUESTED", "Cancellations", "Ticketed bookings the customer asked to cancel. Ask the consolidator to void the ticket (same day) or refund it, then use Confirm cancellation with the amount they confirm. No money goes back until you do."],
 ] as const;
