@@ -1,23 +1,30 @@
 "use client";
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import env from "@/config/env";
 import instance from "@/hooks/initializers/useAxiosDefaults";
 import type { AppNotification } from "@/hooks/api/notification";
 import NotificationService from "@/services/notification";
 
-/** Where the backend points ticketing alerts ("Send a PNR to a consolidator",
- *  "Don't send this PNR", "Cancel with the consolidator", deadline warnings). */
+/** Notifications that pop up, by the dashboard page they link to: flight
+ *  ticketing alerts, customer chats, and support tickets. */
 const QUEUE_LINK = "/Dashboard/flights-ticketing-queue";
+const KINDS = [
+  { match: (link: string) => link === QUEUE_LINK, label: "Flight ticketing", open: "Open Ticketing Queue" },
+  { match: (link: string) => link.startsWith("/Dashboard/support/chats/"), label: "Customer chat", open: "Open chat" },
+  { match: (link: string) => link.startsWith("/Dashboard/support/ticket/"), label: "Support ticket", open: "Open ticket" },
+];
 /** Fallback when the live connection drops: check for new alerts this often. */
-const CHECK_EVERY_MS = 60_000;
+const CHECK_EVERY_MS = 20_000;
 
-type Alert = { id: string; title: string; message: string };
+type Alert = { id: string; title: string; message: string; link: string; kind: (typeof KINDS)[number] };
 
 const asAlert = (n: AppNotification): Alert | null => {
   const details = (n.notification_details ?? {}) as { title?: string; message?: string; link?: string };
-  if (n.is_read || details.link !== QUEUE_LINK) return null;
-  return { id: String(n.id), title: details.title ?? "Flight booking needs attention", message: details.message ?? "" };
+  const link = details.link ?? "";
+  const kind = KINDS.find((k) => k.match(link));
+  if (n.is_read || !kind) return null;
+  return { id: String(n.id), title: details.title ?? "Needs attention", message: details.message ?? "", link, kind };
 };
 
 /** A short two-tone chime, made in the browser (no sound file). Browsers only
@@ -59,6 +66,10 @@ type Props = {
  *  Fed by the live connection and, in case that drops, a check every minute. */
 const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
   const router = useRouter();
+  const pathname = usePathname();
+  // An admin already on that chat or ticket sees the message there: no pop-up
+  const pathRef = useRef(pathname);
+  pathRef.current = pathname;
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("unsupported");
   // Alerts that came in while the dashboard tab wasn't in view: the tab title flashes until it is
@@ -82,7 +93,7 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
   useEffect(() => {
     if (!missed) return;
     const original = document.title;
-    const flash = `(${missed}) Flight to send`;
+    const flash = `(${missed}) Needs attention`;
     const timer = setInterval(() => {
       document.title = document.title === flash ? original : flash;
     }, 1000);
@@ -94,19 +105,21 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
   }, [missed]);
 
   const raise = useCallback((found: Alert[], { quiet = false } = {}) => {
-    const fresh = found.filter((a) => !seen.current.has(a.id));
+    const unseen = found.filter((a) => !seen.current.has(a.id));
+    unseen.forEach((a) => seen.current.add(a.id));
+    const fresh = unseen.filter((a) => a.link === QUEUE_LINK || a.link.split("?")[0] !== pathRef.current);
     if (!fresh.length) return false;
-    fresh.forEach((a) => seen.current.add(a.id));
-    setAlerts((prev) => [...fresh, ...prev]);
+    // One card per chat or ticket: a newer message replaces the older one
+    setAlerts((prev) => [...fresh, ...prev.filter((p) => p.link === QUEUE_LINK || !fresh.some((f) => f.link === p.link))]);
     if (quiet) return true;
     if (document.visibilityState !== "visible") setMissed((n) => n + fresh.length);
     chime();
     if (canNotify() && Notification.permission === "granted" && document.visibilityState !== "visible") {
       fresh.forEach((a) => {
-        const note = new Notification(a.title, { body: a.message, tag: `ticketing-${a.id}` });
+        const note = new Notification(a.title, { body: a.message, tag: `alert-${a.id}` });
         note.onclick = () => {
           window.focus();
-          router.push(QUEUE_LINK);
+          router.push(a.link);
           note.close();
         };
       });
@@ -128,7 +141,7 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
     let stopped = false;
     const check = async () => {
       try {
-        const { data } = await instance.get(`${env.api.notification}?is_read=false&source_app=flights`);
+        const { data } = await instance.get(`${env.api.notification}?is_read=false`);
         const found = ((data?.results ?? []) as AppNotification[]).map(asAlert).filter((a): a is Alert => !!a);
         if (!stopped && raise(found, { quiet: first }) && !first) onFoundRef.current?.();
       } catch {
@@ -149,9 +162,11 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
 
   const dismiss = (id: string) => setAlerts((prev) => prev.filter((a) => a.id !== id));
   const open = () => {
-    const ids = alerts.map((a) => a.id);
-    setAlerts([]);
-    router.push(QUEUE_LINK);
+    // Open the newest; it and others for the same page count as seen
+    const target = alerts[0];
+    const ids = alerts.filter((a) => a.link === target.link).map((a) => a.id);
+    setAlerts((prev) => prev.filter((a) => a.link !== target.link));
+    router.push(target.link);
     // Opened = seen: mark them read so they don't pop up again after a reload
     NotificationService.markNotificationAsRead(ids).then(() => onFoundRef.current?.()).catch(() => undefined);
   };
@@ -163,17 +178,17 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
   return (
     <div role="alertdialog" aria-live="assertive" aria-labelledby="ticketing-alert-title"
       className="fixed bottom-6 right-6 z-[1000] w-[360px] max-w-[calc(100vw-32px)] rounded-[12px] border-l-4 border-[#F28C28] bg-white p-4 shadow-2xl">
-      <p className="text-[12px] font-semibold uppercase tracking-wide text-[#F28C28]">Flight ticketing</p>
+      <p className="text-[12px] font-semibold uppercase tracking-wide text-[#F28C28]">{latest.kind.label}</p>
       <h2 id="ticketing-alert-title" className="mt-1 text-[16px] font-semibold text-[#181818]">{latest.title}</h2>
       {latest.message && <p className="mt-1 text-[13px] text-[#4E4F52] line-clamp-4">{latest.message}</p>}
       {older.length > 0 && (
         <p className="mt-2 text-[13px] font-medium text-[#181818]">
-          + {older.length} more waiting in the Ticketing Queue
+          + {older.length} more waiting (Later shows the next)
         </p>
       )}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" onClick={open} className="rounded-[8px] bg-[#023E8A] px-4 py-2 text-[13px] font-medium text-white">
-          Open Ticketing Queue
+          {latest.kind.open}
         </button>
         <button type="button" onClick={() => dismiss(latest.id)} className="rounded-[8px] border px-4 py-2 text-[13px]">
           Later
@@ -192,7 +207,7 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
         </p>
       )}
       <p className="mt-2 text-[11px] text-[#4E4F52]">
-        Stays until you open the queue or press Later. The bell keeps it too.
+        Stays until you open it or press Later. The bell keeps it too.
       </p>
     </div>
   );
