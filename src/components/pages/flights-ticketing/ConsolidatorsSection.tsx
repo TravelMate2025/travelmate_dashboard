@@ -92,7 +92,7 @@ const ConsolidatorsSection = ({ list, error, reload, automaticId }: Props) => {
           <h2 id="consolidators-h" className="text-[16px] lg:text-[18px] font-semibold text-[#181818]">Consolidators</h2>
           <p className={hint}>
             Everyone who tickets for us. With &quot;Staff send the PNR by hand&quot; you choose one of them for each booking in the
-            Ticketing Queue. For automatic handoff, choose one on Amadeus under Handoff below. Only super admins can change this list.
+            Ticketing Queue. For automatic handoff, choose one on Amadeus under Handoff below. Only super admins and roles with Flights Settings can change this list.
           </p>
         </div>
         {editing === null && (

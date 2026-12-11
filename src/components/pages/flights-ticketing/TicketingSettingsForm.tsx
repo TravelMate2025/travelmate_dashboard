@@ -85,7 +85,7 @@ const toPayload = (v: FormValues): TicketingSettingsInput => ({
 
 const errorMessage = (e: unknown) => {
   const status = (e as { response?: { status?: number } })?.response?.status;
-  return status === 403 ? "Only super admins can view or change ticketing settings." : apiMessage(e);
+  return status === 403 ? "Only super admins and roles with Flights Settings can view or change ticketing settings." : apiMessage(e);
 };
 
 /** Who automatic handoff can go to: on Amadeus, with an office ID, switched on. */
