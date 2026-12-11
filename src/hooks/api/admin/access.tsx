@@ -14,6 +14,15 @@ export type Access = {
     flights_refunds: boolean;
     flights_settings: boolean;
     pricing: boolean;
+    bookings: boolean;
+    chat: boolean;
+    tickets: boolean;
+    faq: boolean;
+    content: boolean;
+    training: boolean;
+    reports: boolean;
+    users: boolean;
+    admin_roles: boolean;
   };
 };
 export type Capability = keyof Access["can"];
@@ -59,12 +68,14 @@ export const PERMISSION_GROUP_HELP: Record<string, string> = {
     "Ticketing Queue: send paid flights to a consolidator, enter tickets, release PNRs. Gets the new-booking pop-up. Refunds also need Finance.",
   finance:
     "Pricing and service commissions. Together with Flights Operations on the same person: confirm flight refunds (money goes back to the customer).",
-  "content-management": "Policies and site content, Flights Home, pricing and service commissions.",
-  "booking-management": "Hotel and transfer bookings.",
-  "user-management": "Customer accounts.",
-  "chat-messaging": "Customer support chat.",
-  "support-tickets": "Support tickets and escalations.",
-  "faq-management": "FAQs.",
-  "system-audit": "Logs and audit trail.",
+  "content-management": "CMS (policies, about us, partners), Flights Home, pricing and service commissions.",
+  "booking-management": "Bookings: see and change all hotel, transfer and flight bookings. (Flights Operations and Finance can see them, not change them.)",
+  "user-management": "Not used yet: the customer Users list is for super admins only.",
+  "chat-messaging": "Customer Support → Chat: answer customers in live chat.",
+  "support-tickets": "Customer Support → Tickets: the whole ticket queue, and chat. Other roles only see tickets escalated to them.",
+  "faq-management": "Customer Support → FAQ: add and edit FAQs.",
+  training: "Training: classes, sessions, registrants and tutors.",
+  reports: "Report & Analytics, the dashboard figures and Export all data (includes customer details).",
+  "system-audit": "Not used yet in the dashboard.",
   others: "Everything not in another group. Rarely needed.",
 };
