@@ -1,0 +1,70 @@
+"use client";
+import { useEffect, useState } from "react";
+import env from "@/config/env";
+import instance from "@/hooks/initializers/useAxiosDefaults";
+import { useAuthContext } from "@/context/AuthContext";
+
+/** What this admin may do (GET /api/admin/me/access/, from the permission
+ *  groups on their roles). The dashboard hides the rest; the API checks again. */
+export type Access = {
+  is_superuser: boolean;
+  permission_groups: string[];
+  can: {
+    flights_operations: boolean;
+    flights_refunds: boolean;
+    flights_settings: boolean;
+    pricing: boolean;
+  };
+};
+export type Capability = keyof Access["can"];
+
+// One request per signed-in session (keyed by its token)
+let cached: Promise<Access | null> | null = null;
+let cachedFor = "";
+
+const load = (token: string) => {
+  if (cachedFor !== token) {
+    cached = null;
+    cachedFor = token;
+  }
+  cached ??= instance
+    .get<Access>(env.api.myAccess)
+    .then((r) => r.data)
+    .catch(() => {
+      cached = null; // try again next time
+      return null;
+    });
+  return cached;
+};
+
+/** null while loading (or when it couldn't be loaded). */
+export const useMyAccess = (): Access | null => {
+  const token = useAuthContext()?.accessToken || "";
+  const [access, setAccess] = useState<Access | null>(null);
+  useEffect(() => {
+    if (!token) return;
+    let live = true;
+    load(token).then((a) => live && setAccess(a));
+    return () => {
+      live = false;
+    };
+  }, [token]);
+  return access;
+};
+
+/** What each permission group unlocks: shown next to its checkbox when
+ *  creating or editing a role. */
+export const PERMISSION_GROUP_HELP: Record<string, string> = {
+  "flights-operations":
+    "Ticketing Queue: send paid flights to a consolidator, enter tickets, release PNRs. Gets the new-booking pop-up. Refunds also need Finance.",
+  finance:
+    "Pricing and service commissions. Together with Flights Operations on the same person: confirm flight refunds (money goes back to the customer).",
+  "content-management": "Policies and site content, Flights Home, pricing and service commissions.",
+  "booking-management": "Hotel and transfer bookings.",
+  "user-management": "Customer accounts.",
+  "chat-messaging": "Customer support chat.",
+  "support-tickets": "Support tickets and escalations.",
+  "faq-management": "FAQs.",
+  "system-audit": "Logs and audit trail.",
+  others: "Everything not in another group. Rarely needed.",
+};

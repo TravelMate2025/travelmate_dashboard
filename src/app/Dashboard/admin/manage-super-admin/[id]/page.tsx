@@ -410,9 +410,10 @@ const ManageSuperAdmin = () => {
                       }
                       aria-label="Super admin email"
                       title="Super admin email"
-                      placeholder="Enter email address"
+                      placeholder="name@travelmateglo.com"
                       className="border border-black rounded-md p-2 w-full"
                     />
+                    <p className="text-[12px] text-[#4E4F52] mt-1">Company email only (@travelmateglo.com).</p>
                   </div>
                 </div>
                 <div className="">

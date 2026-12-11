@@ -4,6 +4,7 @@ import { GridValues } from "../../reuseables";
 import { TicketingQueueService } from "@/services/flightsTicketing";
 import { pricingErrorMessage } from "@/hooks/api/pricing";
 import { showErrorToast, showSuccessToast } from "@/utils/toasters";
+import { useMyAccess } from "@/hooks/api/admin/access";
 
 // The Amadeus side of a v2 flight booking (backend airline_order, flights_plan.md F4):
 // order id, PNRs, the client reference support quotes to Amadeus, deadlines,
@@ -112,6 +113,7 @@ const statusClass = (s: string | null) =>
   s === "CONFIRMED" ? "text-[#2D9C5E] bg-[#2D9C5E1A]" : s ? "text-[#E74C3C] bg-[#E74C3C1A]" : "text-[#4E4F52] bg-gray-100";
 
 const AirlineOrder = ({ data: initial }: { data: AirlineOrderData }) => {
+  const canRefund = Boolean(useMyAccess()?.can.flights_refunds);
   const [data, setData] = useState(initial);
   const [retrying, setRetrying] = useState(false);
   const retryRefund = async () => {
@@ -302,7 +304,10 @@ const AirlineOrder = ({ data: initial }: { data: AirlineOrderData }) => {
           {data.refund?.failure_reason && (
             <div className="mt-2 space-y-2">
               <p role="alert" className="text-[13px] text-red-600">Refund failed: {data.refund.failure_reason}.</p>
-              {data.refund.status === "failed" && data.booking_id && (
+              {data.refund.status === "failed" && data.booking_id && !canRefund && (
+                <p className="text-[12px] text-[#4E4F52]">Confirming a refund needs a role with both Flights Operations and Finance.</p>
+              )}
+              {data.refund.status === "failed" && data.booking_id && canRefund && (
                 <div className="flex flex-wrap items-center gap-3">
                   <button type="button" onClick={retryRefund} disabled={retrying}
                     className="bg-[#023E8A] text-white rounded-[6px] px-3 py-1.5 text-[13px] disabled:opacity-60">
