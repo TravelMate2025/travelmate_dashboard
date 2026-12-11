@@ -5,7 +5,7 @@ import PricingService, { MarkupRule, SellingCurrency } from "@/services/pricing"
  *  format, DRF field errors or `detail`. `forbidden` is what a 403 says. */
 export function pricingErrorMessage(
   error: unknown,
-  forbidden = "Only super admins, finance and content managers can change pricing.",
+  forbidden = "Only super admins and roles with Finance can change pricing.",
 ): string {
   const response = (error as { response?: { status?: number; data?: unknown } })?.response;
   if (response?.status === 403) return forbidden;

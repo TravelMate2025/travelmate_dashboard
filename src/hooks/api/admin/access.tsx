@@ -67,8 +67,8 @@ export const PERMISSION_GROUP_HELP: Record<string, string> = {
   "flights-operations":
     "Ticketing Queue: send paid flights to a consolidator, enter tickets, release PNRs. Gets the new-booking pop-up. Refunds also need Finance.",
   finance:
-    "Pricing and service commissions. Together with Flights Operations on the same person: confirm flight refunds (money goes back to the customer).",
-  "content-management": "CMS (policies, about us, partners), Flights Home, pricing and service commissions.",
+    "Pricing (our markup on flights, hotels and transfers) and service commissions: only Finance can change prices. With Flights Operations in the same role: confirm flight refunds.",
+  "content-management": "CMS (policies, about us, partners) and Flights Home (campaigns, popular routes). Not prices: those are Finance's.",
   "booking-management": "Bookings: see and change all hotel, transfer and flight bookings. (Flights Operations and Finance can see them, not change them.)",
   "user-management": "Not used yet: the customer Users list is for super admins only.",
   "chat-messaging": "Customer Support → Chat: answer customers in live chat.",

@@ -26,7 +26,7 @@ const PopularRoutesSection = () => {
       setRoutes(await FlightsHomeService.listRoutes());
       setError(null);
     } catch (e) {
-      setError(pricingErrorMessage(e));
+      setError(pricingErrorMessage(e, "Only super admins and roles with Content Management can change Flights Home."));
     } finally {
       setLoading(false);
     }
@@ -42,7 +42,7 @@ const PopularRoutesSection = () => {
       if (done) showSuccessToast({ message: done });
       await load();
     } catch (e) {
-      showErrorToast({ message: pricingErrorMessage(e) });
+      showErrorToast({ message: pricingErrorMessage(e, "Only super admins and roles with Content Management can change Flights Home.") });
     }
   };
 
