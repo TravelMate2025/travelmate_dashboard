@@ -177,7 +177,7 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
             TravelMate
           </Link>
         </div>
-        <nav className="flex-1 px-4 space-y-2">
+        <nav className="flex-1 min-h-0 overflow-y-auto px-4 pb-2 space-y-2">
           {visibleNavItems.map((item) => {
             const isActive =
               pathname === item.href ||
