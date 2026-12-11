@@ -2,7 +2,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { TicketingQueueService, QueuePage, QueueRow, ConsolidatorQueueItem } from "@/services/flightsTicketing";
-import { pricingErrorMessage } from "@/hooks/api/pricing";
+import { ticketingErrorMessage } from "./errorMessage";
 import { showErrorToast, showSuccessToast } from "@/utils/toasters";
 import MarkTicketedDialog from "./MarkTicketedDialog";
 import ConfirmCancellationDialog from "./ConfirmCancellationDialog";
@@ -61,7 +61,7 @@ const TicketingQueue = () => {
       setData(await TicketingQueueService.list(filter, page));
       setError(null);
     } catch (e) {
-      setError(pricingErrorMessage(e));
+      setError(ticketingErrorMessage(e));
     }
   }, [filter, page]);
   useEffect(() => { load(); }, [load]);
@@ -79,7 +79,7 @@ const TicketingQueue = () => {
       showSuccessToast({ message: messages[res.result] ?? `Done (${res.result})` });
       load();
     } catch (e) {
-      showErrorToast({ message: pricingErrorMessage(e) });
+      showErrorToast({ message: ticketingErrorMessage(e) });
     } finally {
       setBusy(null);
     }
@@ -90,7 +90,10 @@ const TicketingQueue = () => {
     try {
       setQueue(await TicketingQueueService.consolidatorQueue());
     } catch (e) {
-      setQueueError(pricingErrorMessage(e));
+      const status = (e as { response?: { status?: number } })?.response?.status;
+      setQueueError(status === 409
+        ? "There's no queue to show: bookings are sent to consolidators by hand. A queue is only set when Flights → Ticketing settings → Handoff method is \"Automatic: place the booking on their queue\"."
+        : ticketingErrorMessage(e));
     }
   };
 

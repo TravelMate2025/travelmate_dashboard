@@ -21,6 +21,7 @@ export const apiMessage = (e: unknown): string => {
   const data = (e as { response?: { data?: unknown } })?.response?.data;
   if (Array.isArray(data)) return data.join(" ");
   if (data && typeof data === "object") {
+    if (typeof (data as { message?: unknown }).message === "string") return pricingErrorMessage(e); // flights {code, message}
     const first = Object.values(data as Record<string, unknown>)[0];
     if (typeof first === "string") return first;
     if (Array.isArray(first)) return first.join(" ");
