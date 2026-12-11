@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import MarkupRulesSection from "@/components/pages/pricing/MarkupRulesSection";
 import CurrenciesSection from "@/components/pages/pricing/CurrenciesSection";
 import PricePreview from "@/components/pages/pricing/PricePreview";
+import CommissionsSection from "@/components/pages/pricing/CommissionsSection";
 
 type Product = "flights" | "transfers";
 
@@ -42,11 +43,17 @@ const PricingPage = () => {
   );
 };
 
-// Flights pricing, home content and ticketing: hidden while flights are off
+// Service commissions always; markup rules, previews and currencies only while flights are on
 const Page = () => (
-  <ProductOff product="flights">
-    <PricingPage />
-  </ProductOff>
+  <div className="space-y-8">
+    <div className="p-4 pb-0">
+      <CommissionsSection />
+    </div>
+    <div className="w-full h-[1px] bg-[#EBECED]" />
+    <ProductOff product="flights">
+      <PricingPage />
+    </ProductOff>
+  </div>
 );
 
 export default Page;
