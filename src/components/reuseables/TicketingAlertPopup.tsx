@@ -61,13 +61,37 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
   const router = useRouter();
   const [alerts, setAlerts] = useState<Alert[]>([]);
   const [permission, setPermission] = useState<NotificationPermission | "unsupported">("unsupported");
+  // Alerts that came in while the dashboard tab wasn't in view: the tab title flashes until it is
+  const [missed, setMissed] = useState(0);
   const seen = useRef<Set<string>>(new Set());
   const onFoundRef = useRef(onFound);
   onFoundRef.current = onFound;
 
+  // Back on the tab: stop flashing, and re-read the permission (it may have changed in site settings)
   useEffect(() => {
-    if (canNotify()) setPermission(Notification.permission);
+    const onVisible = () => {
+      if (canNotify()) setPermission(Notification.permission);
+      if (document.visibilityState === "visible") setMissed(0);
+    };
+    onVisible();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
   }, []);
+
+  // Flash the tab title: works in a background tab with no permission needed
+  useEffect(() => {
+    if (!missed) return;
+    const original = document.title;
+    const flash = `(${missed}) Flight to send`;
+    const timer = setInterval(() => {
+      document.title = document.title === flash ? original : flash;
+    }, 1000);
+    document.title = flash;
+    return () => {
+      clearInterval(timer);
+      document.title = original;
+    };
+  }, [missed]);
 
   const raise = useCallback((found: Alert[], { quiet = false } = {}) => {
     const fresh = found.filter((a) => !seen.current.has(a.id));
@@ -75,6 +99,7 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
     fresh.forEach((a) => seen.current.add(a.id));
     setAlerts((prev) => [...fresh, ...prev]);
     if (quiet) return true;
+    if (document.visibilityState !== "visible") setMissed((n) => n + fresh.length);
     chime();
     if (canNotify() && Notification.permission === "granted" && document.visibilityState !== "visible") {
       fresh.forEach((a) => {
@@ -158,6 +183,13 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
         <button type="button" onClick={askPermission} className="mt-3 text-[12px] text-[#023E8A] underline">
           Also alert me when the dashboard is in another tab
         </button>
+      )}
+      {permission === "denied" && (
+        <p role="note" className="mt-3 rounded-[8px] bg-[#FFF4E5] p-2 text-[12px] text-[#181818]">
+          Desktop alerts are blocked for this site, so you won&apos;t be told while the dashboard is in another tab
+          (the tab title still flashes). To turn them on: click the icon to the left of the web address →
+          Notifications → Allow, then reload the page.
+        </p>
       )}
       <p className="mt-2 text-[11px] text-[#4E4F52]">
         Stays until you open the queue or press Later. The bell keeps it too.
