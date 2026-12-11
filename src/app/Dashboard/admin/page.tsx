@@ -553,7 +553,7 @@ const AdminRolesPage: React.FC = () => {
                   <div className="space-y-6 pt-4">
                     <h3 className="text-sm font-medium">Permissions</h3>
                     <p className="text-[12px] text-[#4E4F52] -mt-4">
-                      Tick what this role can do; a person with several roles gets all of them. For flights: a Flights Agent
+                      Tick everything this role can do. Each admin has one role, so put all they need in it. For flights: a Flights Agent
                       has Flights Operations; a Flights Supervisor has Flights Operations and Finance, and can also confirm refunds.
                     </p>
                     {isPermissionLoading && <Loading />}

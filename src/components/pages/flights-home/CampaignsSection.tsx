@@ -32,7 +32,7 @@ const CampaignsSection = () => {
       setItems(await FlightsHomeService.listCampaigns());
       setError(null);
     } catch (e) {
-      setError(pricingErrorMessage(e));
+      setError(pricingErrorMessage(e, "Only super admins and roles with Content Management can change Flights Home."));
     } finally {
       setLoading(false);
     }
@@ -45,7 +45,7 @@ const CampaignsSection = () => {
       await FlightsHomeService.deleteCampaign(c.id);
       load();
     } catch (e) {
-      showErrorToast({ message: pricingErrorMessage(e) });
+      showErrorToast({ message: pricingErrorMessage(e, "Only super admins and roles with Content Management can change Flights Home.") });
     }
   };
 

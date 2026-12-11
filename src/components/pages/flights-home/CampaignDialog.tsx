@@ -74,7 +74,7 @@ const CampaignDialog = ({ open, onOpenChange, campaign, onSaved }: Props) => {
       onSaved();
       onOpenChange(false);
     } catch (e) {
-      setError(pricingErrorMessage(e));
+      setError(pricingErrorMessage(e, "Only super admins and roles with Content Management can change Flights Home."));
     } finally {
       setSaving(false);
     }
