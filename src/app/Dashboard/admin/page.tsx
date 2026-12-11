@@ -76,6 +76,9 @@ const AdminRolesPage: React.FC = () => {
     useState<string>("");
   const [isInvited, setIsInvited] = useState(false);
   const [lastInvitedEmail, setLastInvitedEmail] = useState("");
+  // The accept link of the last invite, and whether its email went out
+  const [lastInvite, setLastInvite] = useState<{ link?: string; email_sent?: boolean } | null>(null);
+  const [linkCopied, setLinkCopied] = useState(false);
 
   const [roleDetails, setRoleDetails] = useState<{
     id: string;
@@ -380,9 +383,11 @@ const AdminRolesPage: React.FC = () => {
       };
 
       setIsInviteLoading(true);
-      await inviteMembers(id, payload);
+      const invited = await inviteMembers(id, payload);
       await fetchAllRoles();
       setLastInvitedEmail(newMember.email);
+      setLastInvite(invited?.data?.invitation ?? null);
+      setLinkCopied(false);
       setIsAddMemberOpen(false);
       setSuccessModal(true);
       setIsInvited(true);
@@ -730,7 +735,7 @@ const AdminRolesPage: React.FC = () => {
                 <div className="space-y-[40px] flex flex-col items-center">
                   <DialogHeader className="text-center">
                     <DialogTitle className="text-xl font-[500] text-[#181818]">
-                      Admin Added Successfully!
+                      {lastInvite?.email_sent === false ? "Invitation created" : "Admin Added Successfully!"}
                     </DialogTitle>
                   </DialogHeader>
                   <img
@@ -739,10 +744,30 @@ const AdminRolesPage: React.FC = () => {
                     className="w-24 h-24"
                   />
                   <DialogDescription className="lg:text-lg text-[14px] text-gray-700 text-center px-4 font-[500]">
-                    You have successfully invited a new Admin. An invitation
-                    email has been sent to {lastInvitedEmail || "them"} to set up
-                    their account.
+                    {lastInvite?.email_sent === false
+                      ? `The invitation email to ${lastInvitedEmail || "them"} couldn't be sent. Copy the link below and send it to them yourself (for example by WhatsApp).`
+                      : `You have successfully invited a new Admin. An invitation email has been sent to ${lastInvitedEmail || "them"} to set up their account.`}
                   </DialogDescription>
+                  {lastInvite?.link && (
+                    <div className="w-full space-y-2">
+                      <div className="flex gap-2">
+                        <input readOnly value={lastInvite.link} aria-label="Invitation link"
+                          className="flex-1 min-w-0 border border-gray-300 rounded-md px-2 py-2 text-[12px] font-mono"
+                          onFocus={(e) => e.currentTarget.select()} />
+                        <button type="button"
+                          onClick={async () => {
+                            await navigator.clipboard.writeText(lastInvite.link ?? "");
+                            setLinkCopied(true);
+                          }}
+                          className="bg-[#023E8A] text-white rounded-md px-3 py-2 text-[13px] whitespace-nowrap">
+                          {linkCopied ? "Copied" : "Copy invite link"}
+                        </button>
+                      </div>
+                      <p className="text-[12px] text-[#4E4F52]">
+                        Only send it to {lastInvitedEmail || "the invited person"}: whoever opens it can set the password for this admin account.
+                      </p>
+                    </div>
+                  )}
                 </div>
               </DialogContent>
             </Dialog>
