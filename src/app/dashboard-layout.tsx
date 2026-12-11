@@ -7,6 +7,7 @@ import { LogOut, X } from "lucide-react";
 import { navItems } from "@shared/config/navigation";
 import { useMyRoles } from "@/hooks/api/roles";
 import { NotificationModal } from "@/components/reuseables/Notification";
+import TicketingAlertPopup from "@/components/reuseables/TicketingAlertPopup";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -416,6 +417,7 @@ const Navbar = ({ pageName, onMenuClick, onRequestLogout }: NavbarProps) => {
 
   return (
     <div className="p-4 md:p-6 relative">
+      <TicketingAlertPopup liveMessages={wsMessages ?? []} onFound={refetch} />
       <header className="flex items-center justify-between p-4 md:p-6">
         <div className="hidden lg:block">
           <h1 className="text-[28px] font-[600] text-[#181818]">
