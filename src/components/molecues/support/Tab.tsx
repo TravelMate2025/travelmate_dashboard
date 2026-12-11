@@ -7,6 +7,7 @@ import { TicketTabContent } from "./Tickets";
 import { Filter } from "./Reuseables";
 import { format } from "date-fns";
 import { MessageTabContent } from "./Chats/MessageChat";
+import { useMyAccess } from "@/hooks/api/admin/access";
 
 const TicketTable: React.FC = () => {
   const router = useRouter();
@@ -23,6 +24,12 @@ const TicketTable: React.FC = () => {
   );
   const [selectedDate, setSelectedDate] = useState<string | undefined>(
     undefined
+  );
+
+  // Only the tabs this admin's roles open (super admins: all three)
+  const access = useMyAccess();
+  const allowed = (["ticket", "chat", "faq"] as const).filter((t) =>
+    t === "ticket" ? access?.can.tickets : t === "chat" ? access?.can.chat : access?.can.faq
   );
 
   // Track active tab with localStorage persistence
@@ -43,6 +50,13 @@ const TicketTable: React.FC = () => {
     }
   }, [tabFromQuery]);
 
+  // A tab this role can't open falls back to the first one it can
+  useEffect(() => {
+    if (access && allowed.length && !(allowed as readonly string[]).includes(activeTab)) {
+      setActiveTab(allowed[0]);
+    }
+  }, [access, allowed, activeTab]);
+
   // Save the active tab to localStorage on change
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -57,6 +71,21 @@ const TicketTable: React.FC = () => {
     setSelectedDate(undefined);
   }, [activeTab]);
 
+  if (!access) return <div className="h-16" />;
+  if (!allowed.length) {
+    return (
+      <div className="pb-20 lg:pb-0 space-y-3">
+        <p className="text-[14px] text-[#4E4F52]">
+          Your role doesn&apos;t include Tickets, Chat or FAQ. You can still work tickets escalated to your role.
+        </p>
+        <button type="button" onClick={() => router.push("/Dashboard/support/ticket/escalates")}
+          className="p-4 rounded-[8px] bg-[#023E8A] text-[16px] font-[500] text-[#fff]">
+          Tickets escalated to my role
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="pb-20 lg:pb-0">
       <Tabs
@@ -66,24 +95,30 @@ const TicketTable: React.FC = () => {
       >
         <div className="flex justify-between items-center flex-col lg:flex-row gap-4">
           <TabsList className="lg:w-[436px] w-full bg-[#EBECED] rounded-[12px] flex justify-between items-center h-[64px]">
+            {(allowed as readonly string[]).includes("ticket") && (
             <TabsTrigger
               value="ticket"
               className="px-[24px] h-full rounded-[8px] data-[state=active]:bg-white data-[state=active]:text-black flex items-center justify-center"
             >
               Ticket
             </TabsTrigger>
+            )}
+            {(allowed as readonly string[]).includes("chat") && (
             <TabsTrigger
               value="chat"
               className="px-[24px] h-full rounded-[8px] data-[state=active]:bg-white data-[state=active]:text-black flex items-center justify-center"
             >
               Chat
             </TabsTrigger>
+            )}
+            {(allowed as readonly string[]).includes("faq") && (
             <TabsTrigger
               value="faq"
               className="px-[24px] h-full rounded-[8px] data-[state=active]:bg-white data-[state=active]:text-black flex items-center justify-center"
             >
               FAQ
             </TabsTrigger>
+            )}
           </TabsList>
 
           {activeTab !== "faq" && (

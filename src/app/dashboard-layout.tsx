@@ -62,7 +62,10 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
         (item) =>
           (!item.requiresSuperuser || isSuperuser) &&
           // Role-gated pages show once access has loaded (super admins see everything)
-          (!item.requires || isSuperuser || Boolean(access?.can[item.requires]))
+          (!item.requires || isSuperuser ||
+            [item.requires].flat().some((c) => Boolean(access?.can[c])) ||
+            // Tickets escalated to someone's role reach them through Customer Support
+            (item.href === "/Dashboard/support" && Boolean(access?.permission_groups.length)))
       ),
     [isSuperuser, access]
   );
