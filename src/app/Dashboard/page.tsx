@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useCallback } from "react";
+import React, { useEffect } from "react";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -7,113 +7,105 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { useState } from "react";
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { useAuthContext } from "@/context/AuthContext";
 import Activity from "@/components/molecues/dashboard/RecentAct";
 import Chat from "@/components/molecues/dashboard/Messages";
 import Chart from "@/components/molecues/dashboard/Chart";
-import { fetchDashboardData } from "@/services/dashboard";
+import { fetchReports } from "@/services/reports";
+import { useMyAccess } from "@/hooks/api/admin/access";
+import instance from "@/hooks/initializers/useAxiosDefaults";
+import env from "@/config/env";
 import Statistics from "@/components/molecues/dashboard/MetricCards";
 
+type Period = "This Week" | "This Month" | "This Year";
+
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+/** The period's dates (to today) and how the chart groups it. */
+const periodRange = (period: Period) => {
+  const today = new Date();
+  const start = new Date(today);
+  if (period === "This Week") start.setDate(today.getDate() - ((today.getDay() + 6) % 7)); // Monday
+  if (period === "This Month") start.setDate(1);
+  if (period === "This Year") start.setMonth(0, 1);
+  return { start: ymd(start), end: ymd(today), groupBy: period === "This Year" ? "month" : "day" };
+};
+
+/** Dashboard home: figures and chart (Reports & Analytics), recent paid
+ *  bookings (Bookings) and latest support messages (Chat / Support & Tickets).
+ *  Each part shows only for roles that open it. */
 const page = () => {
   const APP_STATE = useAuthContext();
   const accessToken = APP_STATE?.accessToken;
-  const isSuperadmin = APP_STATE?.user?.isSuperuser;
+  const access = useMyAccess();
+  const can = access?.can;
+  const showMessages = Boolean(can?.chat || can?.tickets);
   const [activity, setActivity] = useState<ActivityProps[]>([]);
   const [messages, setMessages] = useState<MessageProps[]>([]);
+  const [summary, setSummary] = useState<HomeSummary | null>(null);
+  const [trend, setTrend] = useState<WeeklyDataPoint[]>([]);
   const [loading, setLoading] = useState(true);
-  const [bookings, setBookings] = useState<Bookings>({ total_bookings: 0 });
-  const [revenue, setRevenue] = useState<RevenueProps | null>(null);
-  const [users, setUsers] = useState<UsersProps>({ total_normal_users: 0 });
-  const [selectedOption, setSelectedOption] = useState("This Week");
-  const [allBookings, setAllBookings] = useState<BookingsProps[]>([]);
+  const [selectedOption, setSelectedOption] = useState<string>("This Week");
 
-  const generateWeeklyChartData = useCallback((bookings: BookingsProps[]) => {
-    const weekDays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-    // Initialize a structure for each weekday with zero values
-    const weeklyData = weekDays.map((day) => ({
-      day,
-      flight: 0,
-      hotel: 0,
-      car: 0,
-      total_amount: 0,
-    }));
-
-    // Sum up total_amounts per booking type per day
-    bookings.forEach((item) => {
-      const date = new Date(item.created_at);
-      const dayOfWeek = date.toLocaleDateString("en-US", { weekday: "short" });
-
-      const target = weeklyData.find((entry) => entry.day === dayOfWeek);
-      if (!target || !item.total_amount) {
-        return;
-      }
-
-      // Type-safe way to update the booking type count
-      if (item.booking_type === "flight") {
-        target.flight += item.total_amount;
-      } else if (item.booking_type === "hotel") {
-        target.hotel += item.total_amount;
-      } else if (item.booking_type === "car") {
-        target.car += item.total_amount;
-      }
-      target.total_amount += item.total_amount;
-    });
-
-    return weeklyData;
-  }, []);
-
-   useEffect(() => {
-    if (!accessToken) {
-      return;
-    }
-
-    fetchDashboardData(
-      {
-        setBookings,
-        setActivity,
-        setMessages,
-        setLoading,
-        setRevenue,
-        setUsers,
-        setAllBookings,
-      },
-      { isSuperadmin }
-    );
-  }, [accessToken, isSuperadmin]);
-
-  const filteredData = useMemo(() => {
-    const now = new Date();
-
-    const filtered = allBookings?.filter((item) => {
-      const createdAt = new Date(item.created_at);
-
-      if (selectedOption === "This Week") {
-        const currentDate = new Date(); // Create new date to avoid mutation
-        const startOfWeek = new Date(
-          currentDate.setDate(currentDate.getDate() - currentDate.getDay())
+  useEffect(() => {
+    if (!accessToken || !access) return;
+    let live = true;
+    const { start, end, groupBy } = periodRange(selectedOption as Period);
+    const label = (raw: string) => {
+      const d = new Date(raw);
+      if (isNaN(d.getTime())) return raw;
+      return groupBy === "month"
+        ? d.toLocaleString("en-GB", { month: "short" })
+        : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+    };
+    setLoading(true);
+    Promise.allSettled([
+      can?.reports
+        ? fetchReports({
+            summary: `${env.api.reportSummary}?start=${start}&end=${end}`,
+            breakdown: `${env.api.reportBookingsBreakdown}?start=${start}&end=${end}&group_by=${groupBy}`,
+            combined: `${env.api.reportBookingsCombined}?start=${start}&end=${end}&group_by=${groupBy}`,
+          })
+        : Promise.resolve(null),
+      can?.bookings ? instance.get<ActivityProps[]>(env.api.dashboardactivities) : Promise.resolve(null),
+      showMessages ? instance.get<MessageProps[]>(env.api.dashboardmessages) : Promise.resolve(null),
+    ]).then(([reports, acts, msgs]) => {
+      if (!live) return;
+      if (reports.status === "fulfilled" && reports.value) {
+        setSummary(reports.value.summary as unknown as HomeSummary);
+        setTrend(
+          (reports.value.bookingBreakdown as unknown as Array<Record<string, number | string>>).map((row) => {
+            const flight = Number(row.flight_revenue || 0);
+            const hotel = Number(row.stay_revenue || 0);
+            const car = Number(row.transfer_revenue || 0);
+            return { day: label(String(row.label)), flight, hotel, car, total_amount: flight + hotel + car };
+          })
         );
-
-        return createdAt >= startOfWeek;
-      } else if (selectedOption === "This Month") {
-        const isCurrentMonth =
-          createdAt.getMonth() === now.getMonth() &&
-          createdAt.getFullYear() === now.getFullYear();
-
-        return isCurrentMonth;
-      } else if (selectedOption === "This Year") {
-        const isCurrentYear = createdAt.getFullYear() === now.getFullYear();
-        return isCurrentYear;
       }
-      return true;
+      if (acts.status === "fulfilled" && acts.value) setActivity(acts.value.data);
+      if (msgs.status === "fulfilled" && msgs.value) setMessages(msgs.value.data);
+      setLoading(false);
     });
-    return filtered;
-  }, [allBookings, selectedOption]);
+    return () => {
+      live = false;
+    };
+  }, [accessToken, access, can?.reports, can?.bookings, showMessages, selectedOption]);
 
-  const weeklyData = useMemo(
-    () => generateWeeklyChartData(filteredData),
-    [filteredData, generateWeeklyChartData]
-  );
+  if (access && !can?.reports && !can?.bookings && !showMessages) {
+    return (
+      <div className="py-4 px-3">
+        <div className="bg-white rounded-2xl p-6 max-w-xl space-y-2">
+          <h1 className="text-lg font-semibold text-[#181818]">Welcome</h1>
+          <p className="text-[14px] text-[#4E4F52]">
+            The menu on the left shows the parts of the dashboard your role opens. Figures, recent bookings and support
+            messages appear here for roles with Reports &amp; Analytics, Bookings, or Chat / Support &amp; Tickets.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const DashboardSkeletonLoader = () => {
     return (
@@ -162,26 +154,24 @@ const page = () => {
     );
   };
 
+
   return (
     <div className="space-y-10 py-4 lg:py-0">
-      {loading ? (
+      {loading || !access ? (
         <DashboardSkeletonLoader />
       ) : (
         <>
-          <Statistics
-            bookings={bookings}
-            revenue={revenue}
-            users={users}
-            selectedOption={selectedOption}
-            setSelectedOption={setSelectedOption}
-            isSuperadmin={isSuperadmin}
-          />
+          {can?.reports && (
+            <Statistics summary={summary} selectedOption={selectedOption} setSelectedOption={setSelectedOption} />
+          )}
           <DataGrid
             activity={activity}
             loading={loading}
             messages={messages}
-            bookings={bookings}
-            weeklyData={weeklyData}
+            weeklyData={trend}
+            showChart={Boolean(can?.reports)}
+            showActivity={Boolean(can?.bookings)}
+            showMessages={showMessages}
           />
         </>
       )}
@@ -239,26 +229,32 @@ const DataGrid = ({
   activity,
   loading,
   messages,
-  bookings,
   weeklyData,
+  showChart,
+  showActivity,
+  showMessages,
 }: {
   activity: ActivityProps[];
   loading: boolean;
   messages: MessageProps[];
-  bookings: Bookings;
   weeklyData: WeeklyDataPoint[];
+  showChart: boolean;
+  showActivity: boolean;
+  showMessages: boolean;
 }) => {
+  const left = [showChart && <Chart key="chart" weeklyData={weeklyData} />, showActivity && <Activity key="activity" activity={activity} loading={loading} />].filter(Boolean);
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-      <div className="lg:col-span-2 space-y-10">
-        <div className="grid grid-rows-2 gap-6 h-[45rem]">
-          <Chart weeklyData={weeklyData} />
-          <Activity activity={activity} loading={loading} />
+      {left.length > 0 && (
+        <div className={`${showMessages ? "lg:col-span-2" : "lg:col-span-3"} space-y-10`}>
+          <div className={`grid ${left.length === 2 ? "grid-rows-2 h-[45rem]" : "h-[24rem]"} gap-6`}>{left}</div>
         </div>
-      </div>
-      <div className="lg:col-span-1">
-        <Chat messages={messages} loading={loading} />
-      </div>
+      )}
+      {showMessages && (
+        <div className={left.length > 0 ? "lg:col-span-1" : "lg:col-span-3"}>
+          <Chat messages={messages} loading={loading} />
+        </div>
+      )}
     </div>
   );
 };
@@ -309,11 +305,27 @@ export const TimeFilterDropdown = ({
 export default page;
 
 export type ActivityProps = {
+  booking_reference: string;
   user_full_name: string;
-  amount: number;
-  date: string;
-  profile_picture: string;
-  booking_type: string;
+  profile_picture: string | null;
+  booking_type: string; // Flight, Hotel or Transfer
+  product: string;
+  amount: string | number;
+  currency: string;
+  date: string; // when it was paid
+  status: string; // Paid or Cancelled
+  link: string;
+};
+
+/** Report & Analytics summary for the chosen period (amounts in naira). */
+export type HomeSummary = {
+  total_users: number;
+  total_customers?: number;
+  total_bookings: number;
+  total_revenue?: number;
+  total_earned?: number;
+  booking_growth_percentage?: number;
+  revenue_growth_percentage?: number;
 };
 
 export type MessageProps = {
@@ -328,38 +340,6 @@ export type MessageProps = {
   } | null;
   title: string;
   type: string;
-};
-
-export type RevenueProps = {
-  total_revenue: number;
-  car_revenue: number;
-  flight_revenue: number;
-  currency: string;
-};
-
-export type UsersProps = {
-  total_normal_users: number;
-};
-
-export type Bookings = {
-  total_bookings: number;
-};
-
-export type BookingsProps = {
-  booking_type: "flight" | "hotel" | "car";
-  created_at: string;
-  details: {
-    arrival?: string;
-    departure?: string;
-    departure_date?: string;
-    flight_number?: string;
-  };
-  email: string;
-  id: string;
-  specific_id: number;
-  status: string;
-  total_amount: number | null;
-  user: string;
 };
 
 export type WeeklyDataPoint = {
