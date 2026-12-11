@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { useLogout } from "@/hooks/api/auth";
 import { useAuthContext } from "@/context/AuthContext";
+import { useMyAccess } from "@/hooks/api/admin/access";
 import {
   useGetAllNotifications,
   useWebSocketService,
@@ -54,12 +55,16 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const hasLoggedOutRef = React.useRef(false);
   const APP_STATE = useAuthContext();
   const isSuperuser = Boolean(APP_STATE?.user?.isSuperuser);
+  const access = useMyAccess();
   const visibleNavItems = useMemo(
     () =>
       navItems.filter(
-        (item) => !item.requiresSuperuser || isSuperuser
+        (item) =>
+          (!item.requiresSuperuser || isSuperuser) &&
+          // Role-gated pages show once access has loaded (super admins see everything)
+          (!item.requires || isSuperuser || Boolean(access?.can[item.requires]))
       ),
-    [isSuperuser]
+    [isSuperuser, access]
   );
 
   const currentNavItem = visibleNavItems.find(

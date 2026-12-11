@@ -3,6 +3,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { TicketingQueueService, QueuePage, QueueRow, ConsolidatorQueueItem } from "@/services/flightsTicketing";
 import { ticketingErrorMessage } from "./errorMessage";
+import { useMyAccess } from "@/hooks/api/admin/access";
 import { showErrorToast, showSuccessToast } from "@/utils/toasters";
 import MarkTicketedDialog from "./MarkTicketedDialog";
 import ConfirmCancellationDialog from "./ConfirmCancellationDialog";
@@ -56,6 +57,7 @@ const TicketingQueue = () => {
   const [releasing, setReleasing] = useState<QueueRow | null>(null);
   const [queue, setQueue] = useState<ConsolidatorQueueItem[] | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
+  const canRefund = Boolean(useMyAccess()?.can.flights_refunds);
 
   const load = useCallback(async () => {
     try {
@@ -195,9 +197,11 @@ const TicketingQueue = () => {
                     {r.can_release_pnr && (
                       <button type="button" onClick={() => setReleasing(r)} title={ACTIONS[6][1]} className="border border-red-600 text-red-600 rounded-[6px] px-3 py-1.5">Release our PNR</button>
                     )}
-                    {r.state === "CANCELLATION_REQUESTED" && (
+                    {r.state === "CANCELLATION_REQUESTED" && (canRefund ? (
                       <button type="button" onClick={() => setConfirming(r)} title={ACTIONS[3][1]} className="bg-[#023E8A] text-white rounded-[6px] px-3 py-1.5">Confirm cancellation</button>
-                    )}
+                    ) : (
+                      <span className="text-[12px] text-[#4E4F52]">Confirming a refund needs a role with both Flights Operations and Finance. Ask a flights supervisor.</span>
+                    ))}
                   </div>
                 </td>
               </tr>

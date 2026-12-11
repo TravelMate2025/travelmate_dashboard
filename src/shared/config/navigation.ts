@@ -1,4 +1,5 @@
 import { FEATURES, type Product } from "@/config/features";
+import type { Capability } from "@/hooks/api/admin/access";
 
 export type NavigationItem = {
   icon: string;
@@ -6,6 +7,8 @@ export type NavigationItem = {
   href: string;
   iconActive: string;
   requiresSuperuser?: boolean;
+  /** Shown only to admins whose roles allow this (GET /api/admin/me/access/) */
+  requires?: Capability;
   /** Shown only while this product is switched on (src/config/features.ts) */
   product?: Product;
 };
@@ -38,6 +41,7 @@ const allNavItems: NavigationItem[] = [
   {
     icon: "/assets/icons/side-cms.svg",
     label: "Pricing",
+    requires: "pricing",
     href: "/Dashboard/pricing",
     product: "flights",
     iconActive: "/assets/icons/a-sidebar-cms.svg",
@@ -45,6 +49,7 @@ const allNavItems: NavigationItem[] = [
   {
     icon: "/assets/icons/side-cms.svg",
     label: "Flights Home",
+    requires: "pricing",
     href: "/Dashboard/flights-home",
     product: "flights",
     iconActive: "/assets/icons/a-sidebar-cms.svg",
@@ -52,6 +57,7 @@ const allNavItems: NavigationItem[] = [
   {
     icon: "/assets/icons/side-cms.svg",
     label: "Flights Ticketing",
+    requires: "flights_settings",
     href: "/Dashboard/flights-ticketing",
     product: "flights",
     iconActive: "/assets/icons/a-sidebar-cms.svg",
@@ -59,6 +65,7 @@ const allNavItems: NavigationItem[] = [
   {
     icon: "/assets/icons/side-booking.svg",
     label: "Ticketing Queue",
+    requires: "flights_operations",
     href: "/Dashboard/flights-ticketing-queue",
     product: "flights",
     iconActive: "/assets/icons/a-sidebar-booking.svg",

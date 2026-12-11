@@ -37,6 +37,7 @@ import {
 import { useAuthContext } from "@/context/AuthContext";
 import type { DashboardRole as Role } from "@/utils/roles";
 import { isSuperAdminRole } from "@/utils/roles";
+import { PERMISSION_GROUP_HELP } from "@/hooks/api/admin/access";
 
 type Permissions = {
   slug: string;
@@ -551,22 +552,29 @@ const AdminRolesPage: React.FC = () => {
                   </div>
                   <div className="space-y-6 pt-4">
                     <h3 className="text-sm font-medium">Permissions</h3>
+                    <p className="text-[12px] text-[#4E4F52] -mt-4">
+                      Tick what this role can do; a person with several roles gets all of them. For flights: a Flights Agent
+                      has Flights Operations; a Flights Supervisor has Flights Operations and Finance, and can also confirm refunds.
+                    </p>
                     {isPermissionLoading && <Loading />}
                     {availablePermissions.map((perm, id) => (
                       <div
                         key={perm.slug}
-                        className="flex items-center space-x-2"
+                        className="flex items-start space-x-2"
                       >
                         <Checkbox
-                          className="cursor-pointer"
+                          className="cursor-pointer mt-1"
                           id={String(id)}
                           checked={roleDetails.permissions.includes(perm.slug)}
                           onCheckedChange={(checked: boolean) =>
                             handlePermissionChange(perm.slug, checked)
                           }
                         />
-                        <label htmlFor={String(id)} className="capitalize">
-                          {perm.name}
+                        <label htmlFor={String(id)}>
+                          <span className="capitalize">{perm.name}</span>
+                          {PERMISSION_GROUP_HELP[perm.slug] && (
+                            <span className="block text-[12px] text-[#4E4F52]">{PERMISSION_GROUP_HELP[perm.slug]}</span>
+                          )}
                         </label>
                       </div>
                     ))}
@@ -631,11 +639,14 @@ const AdminRolesPage: React.FC = () => {
                     <label htmlFor="email">Email Address</label>
                     <Input
                       type="text"
-                      placeholder="Enter Email Address"
+                      placeholder="name@travelmateglo.com"
                       value={newMember.email}
                       name="email"
                       onChange={handleNewInvite}
                     />
+                    <p className="text-[12px] text-[#4E4F52] -mt-2">
+                      Company email only (@travelmateglo.com). Staff accounts sign in on this dashboard, not the app or website.
+                    </p>
                   </div>
                   <div className="flex flex-col gap-3">
                     <label htmlFor="role">Department</label>
