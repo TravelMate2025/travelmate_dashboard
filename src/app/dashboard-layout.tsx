@@ -30,6 +30,7 @@ import {
   useWebSocketService,
 } from "@/hooks/api/notification";
 import { showInfoToast } from "@/utils/toasters";
+import { lastActive, markActive } from "@/utils/lastActive";
 import type { AppNotification } from "@/hooks/api/notification";
 
 export const DASHBOARD_INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
@@ -95,79 +96,77 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
     }
   };
 
+  // Auto sign-out after 30 minutes without activity. Measured by the clock,
+  // not by a timer: timers pause while the computer sleeps or the tab is in
+  // the background, and the first mouse move back used to restart them, so an
+  // admin who left overnight was still signed in. Shared by all tabs.
   useEffect(() => {
-    let inactivityTimer: ReturnType<typeof setTimeout> | null = null;
-    let inactivityWarningTimer: ReturnType<typeof setTimeout> | null = null;
-    let logoutDelayTimer: ReturnType<typeof setTimeout> | null = null;
+    let warned = false;
+    let lastWrite = 0;
 
-    const clearInactivityTimer = () => {
-      if (!inactivityTimer) {
-        return;
-      }
-
-      clearTimeout(inactivityTimer);
-      inactivityTimer = null;
+    const signOut = () => {
+      if (hasLoggedOutRef.current) return;
+      hasLoggedOutRef.current = true;
+      showInfoToast({
+        message: "Signed out after 30 minutes without activity",
+        description: "Sign in again to continue.",
+      });
+      setTimeout(() => onLogout(), 1200);
     };
 
-    const clearInactivityWarningTimer = () => {
-      if (!inactivityWarningTimer) return;
-      clearTimeout(inactivityWarningTimer);
-      inactivityWarningTimer = null;
+    const idleFor = () => {
+      const last = lastActive();
+      return last === null ? 0 : Date.now() - last;
     };
 
-    const startInactivityTimer = () => {
-      clearInactivityTimer();
-      clearInactivityWarningTimer();
-
-      inactivityWarningTimer = setTimeout(() => {
-        if (hasLoggedOutRef.current) return;
+    // Called on a timer and whenever the admin comes back to the tab
+    const check = () => {
+      if (hasLoggedOutRef.current) return;
+      const idle = idleFor();
+      if (idle >= DASHBOARD_INACTIVITY_TIMEOUT_MS) {
+        signOut();
+      } else if (idle >= DASHBOARD_INACTIVITY_WARNING_MS && !warned) {
+        warned = true;
         showInfoToast({
           message: "You will be signed out soon",
           description: "You have been inactive for 25 minutes. Move your mouse or press a key to stay signed in.",
           duration: 8000,
         });
-      }, DASHBOARD_INACTIVITY_WARNING_MS);
-
-      inactivityTimer = setTimeout(() => {
-        if (hasLoggedOutRef.current) {
-          return;
-        }
-
-        hasLoggedOutRef.current = true;
-        showInfoToast({
-          message: "Session expired due to inactivity",
-          description: "You were inactive for 30 minutes and have been logged out.",
-        });
-
-        logoutDelayTimer = setTimeout(() => {
-          onLogout();
-        }, 1200);
-      }, DASHBOARD_INACTIVITY_TIMEOUT_MS);
+      }
     };
 
     const handleUserActivity = () => {
-      if (hasLoggedOutRef.current) {
+      if (hasLoggedOutRef.current) return;
+      // Back after too long: sign out instead of carrying on
+      if (idleFor() >= DASHBOARD_INACTIVITY_TIMEOUT_MS) {
+        signOut();
         return;
       }
-
-      startInactivityTimer();
+      warned = false;
+      const now = Date.now();
+      if (now - lastWrite > 15_000) {
+        lastWrite = now;
+        markActive();
+      }
     };
+
+    if (lastActive() === null) markActive(); // signed in before this was added
+    check(); // a reload after a long time away signs out at once
 
     ACTIVITY_EVENTS.forEach((eventName) => {
       window.addEventListener(eventName, handleUserActivity, { passive: true });
     });
-
-    startInactivityTimer();
+    document.addEventListener("visibilitychange", check);
+    window.addEventListener("focus", check);
+    const timer = setInterval(check, 30_000);
 
     return () => {
-      clearInactivityTimer();
-      clearInactivityWarningTimer();
-      if (logoutDelayTimer) {
-        clearTimeout(logoutDelayTimer);
-      }
+      clearInterval(timer);
       ACTIVITY_EVENTS.forEach((eventName) => {
         window.removeEventListener(eventName, handleUserActivity);
       });
+      document.removeEventListener("visibilitychange", check);
+      window.removeEventListener("focus", check);
     };
   }, [onLogout]);
 
@@ -483,12 +482,17 @@ const Navbar = ({ pageName, onMenuClick, onRequestLogout }: NavbarProps) => {
                     </button>
                   </DropdownMenuTrigger>
 
-                  <DropdownMenuContent align="end" className="w-44">
-                    <DropdownMenuItem
-                      onSelect={() => router.push("/Dashboard/user")}
-                    >
-                      View Users
-                    </DropdownMenuItem>
+                  <DropdownMenuContent align="end" className="w-64">
+                    {/* Who is signed in (was "View Users", which led nowhere for most roles) */}
+                    <div className="px-2 py-2 border-b border-gray-100">
+                      <p className="text-[12px] text-[#4E4F52]">Signed in as</p>
+                      <p className="text-[14px] font-medium text-[#181818] break-all">
+                        {typeof contextUser?.email === "string" ? contextUser.email : displayName}
+                      </p>
+                      <p className="text-[12px] text-[#4E4F52]">
+                        {contextUser?.isSuperuser ? "Super admin" : roleData?.name || "No role yet"}
+                      </p>
+                    </div>
                     <DropdownMenuItem
                       onSelect={onRequestLogout}
                       className="text-[#D72638]"
