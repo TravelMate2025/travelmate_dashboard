@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import PricingService, { MarkupRule, SellingCurrency } from "@/services/pricing";
 
-/** A readable message from an API error (DRF field errors, detail, 403). */
-export function pricingErrorMessage(error: unknown): string {
+/** A readable message from an API error: the flights `{code, message, fields}`
+ *  format, DRF field errors or `detail`. `forbidden` is what a 403 says. */
+export function pricingErrorMessage(
+  error: unknown,
+  forbidden = "Only super admins and roles with Finance can change pricing.",
+): string {
   const response = (error as { response?: { status?: number; data?: unknown } })?.response;
-  if (response?.status === 403) {
-    return "Only super admins, finance and content managers can change pricing.";
-  }
+  if (response?.status === 403) return forbidden;
   const data = response?.data;
   if (data && typeof data === "object") {
     const record = data as Record<string, unknown>;
     if (typeof record.detail === "string") return record.detail;
+    if (typeof record.message === "string") {
+      // Flights API: the field error says more than "Check the highlighted details."
+      const fields = record.fields && typeof record.fields === "object" ? Object.values(record.fields as Record<string, unknown>) : [];
+      const field = fields.find((f) => typeof f === "string") as string | undefined;
+      return field ?? record.message;
+    }
     const first = Object.entries(record)[0];
     if (first) {
       const [field, value] = first;

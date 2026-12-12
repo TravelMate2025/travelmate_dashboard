@@ -1,9 +1,9 @@
 "use client";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Formik, Form, Field, ErrorMessage } from "formik";
 import * as Yup from "yup";
-import FlightsTicketingService, { TicketingSettings, TicketingSettingsInput } from "@/services/flightsTicketing";
-import { pricingErrorMessage } from "@/hooks/api/pricing";
+import FlightsTicketingService, { Consolidator, TicketingSettings, TicketingSettingsInput } from "@/services/flightsTicketing";
+import { apiMessage } from "@/components/pages/flights-ticketing/ConsolidatorsSection";
 import { showSuccessToast } from "@/utils/toasters";
 
 const SOURCES = [
@@ -19,15 +19,22 @@ const hint = "text-[12px] text-[#4E4F52] mt-1";
 const err = "text-[12px] text-red-600 mt-1";
 const h2 = "text-[16px] lg:text-[18px] font-semibold text-[#181818]";
 
-type FormValues = Omit<TicketingSettingsInput, "agency_contact" | "excluded_carriers" | "remark_templates"> & {
+type FormValues = Omit<TicketingSettingsInput, "agency_contact" | "excluded_carriers" | "remark_templates" | "automatic_consolidator"> & {
+  automatic_consolidator: string; // "" = none chosen
   agency_contact: string;
   excluded_carriers: string;
   remark: string;
 };
 
 const schema = Yup.object({
-  consolidator_office_id: Yup.string().matches(/^([A-Za-z0-9]{9})?$/, "9 letters and digits, e.g. LOSN82100"),
-  queue_number: Yup.string().matches(/^(\d{1,3})?$/, "1 to 3 digits"),
+  automatic_consolidator: Yup.string().when("handoff_method", {
+    is: (m: string) => m !== "manual",
+    then: (s) => s.required("Choose who automatic handoff goes to"),
+  }),
+  queue_number: Yup.string().matches(/^(\d{1,3})?$/, "1 to 3 digits").when("handoff_method", {
+    is: "queue",
+    then: (s) => s.required("Enter their queue number"),
+  }),
   queue_category: Yup.string().matches(/^(\d{1,3})?$/, "1 to 3 digits"),
   payment_window_minutes: Yup.number().typeError("Enter minutes").integer().min(10, "At least 10 minutes").max(1440, "At most 24 hours").required(),
   ticketing_deadline_hours: Yup.number().typeError("Enter hours").integer().min(0).max(72, "At most 72 hours").required(),
@@ -46,11 +53,10 @@ const schema = Yup.object({
 });
 
 const toForm = (s: TicketingSettings): FormValues => ({
-  consolidator_name: s.consolidator_name,
   handoff_method: s.handoff_method,
+  automatic_consolidator: s.automatic_consolidator ? String(s.automatic_consolidator) : "",
   queue_number: s.queue_number,
   queue_category: s.queue_category,
-  consolidator_office_id: s.consolidator_office_id,
   form_of_payment: s.form_of_payment,
   ticketing_agreement_option: s.ticketing_agreement_option,
   ticketing_deadline_hours: s.ticketing_deadline_hours,
@@ -62,11 +68,11 @@ const toForm = (s: TicketingSettings): FormValues => ({
 });
 
 const toPayload = (v: FormValues): TicketingSettingsInput => ({
-  consolidator_name: v.consolidator_name.trim(),
   handoff_method: v.handoff_method,
+  // Manual handoff uses no consolidator; the form may still hold an old (even removed) one
+  automatic_consolidator: v.handoff_method !== "manual" && v.automatic_consolidator ? Number(v.automatic_consolidator) : null,
   queue_number: v.queue_number.trim(),
   queue_category: v.queue_category.trim(),
-  consolidator_office_id: v.consolidator_office_id.trim().toUpperCase(),
   form_of_payment: v.form_of_payment,
   ticketing_agreement_option: v.ticketing_agreement_option,
   ticketing_deadline_hours: Number(v.ticketing_deadline_hours),
@@ -79,19 +85,34 @@ const toPayload = (v: FormValues): TicketingSettingsInput => ({
 
 const errorMessage = (e: unknown) => {
   const status = (e as { response?: { status?: number } })?.response?.status;
-  return status === 403 ? "Only super admins can view or change ticketing settings." : pricingErrorMessage(e);
+  return status === 403 ? "Only super admins and roles with Flights Settings can view or change ticketing settings." : apiMessage(e);
+};
+
+/** Who automatic handoff can go to: on Amadeus, with an office ID, switched on. */
+const canTakeAutomatic = (c: Consolidator) => c.system === "amadeus" && !!c.office_id && c.is_active;
+
+type Props = {
+  /** The one consolidator list (shown above the form). */
+  consolidators: Consolidator[];
+  /** Called with the settings as loaded and after each save. */
+  onLoaded?: (s: TicketingSettings) => void;
 };
 
 /** Flights → Ticketing settings: how a paid booking reaches the consolidator
  *  and how long customers have to pay. Read by the backend for every order. */
-const TicketingSettingsForm = () => {
+const TicketingSettingsForm = ({ consolidators, onLoaded }: Props) => {
   const [settings, setSettings] = useState<TicketingSettings | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // A ref, so a new onLoaded from the page doesn't reload the settings (and lose unsaved edits)
+  const onLoadedRef = useRef(onLoaded);
+  onLoadedRef.current = onLoaded;
 
   const load = useCallback(async () => {
     try {
-      setSettings(await FlightsTicketingService.get());
+      const s = await FlightsTicketingService.get();
+      setSettings(s);
+      onLoadedRef.current?.(s);
       setLoadError(null);
     } catch (e) {
       setLoadError(errorMessage(e));
@@ -105,7 +126,9 @@ const TicketingSettingsForm = () => {
   const submit = async (values: FormValues) => {
     setSaveError(null);
     try {
-      setSettings(await FlightsTicketingService.save(toPayload(values)));
+      const saved = await FlightsTicketingService.save(toPayload(values));
+      setSettings(saved);
+      onLoadedRef.current?.(saved);
       showSuccessToast({ message: "Ticketing settings saved" });
     } catch (e) {
       setSaveError(errorMessage(e));
@@ -116,51 +139,61 @@ const TicketingSettingsForm = () => {
     <Formik initialValues={toForm(settings)} validationSchema={schema} onSubmit={submit} enableReinitialize>
       {({ isSubmitting, values }) => (
         <Form className="space-y-8 max-w-[880px]">
-          <section className="space-y-4" aria-labelledby="consolidator-h">
+          <section className="space-y-4" aria-labelledby="handoff-h">
             <div>
-              <h2 id="consolidator-h" className={h2}>Consolidator</h2>
-              <p className={hint}>Who tickets our bookings, and how a paid booking is handed to them.</p>
+              <h2 id="handoff-h" className={h2}>Handoff</h2>
+              <p className={hint}>How a paid booking reaches a consolidator from the list above.</p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className={label} htmlFor="consolidator_name">Consolidator name</label>
-                <Field id="consolidator_name" name="consolidator_name" className={input} placeholder="Not chosen yet" />
-              </div>
-              <div>
                 <label className={label} htmlFor="handoff_method">Handoff method</label>
                 <Field as="select" id="handoff_method" name="handoff_method" className={input}>
-                  <option value="queue">Place the booking on their queue</option>
-                  <option value="owner_transfer">Transfer the booking to their office</option>
-                  <option value="ticketing_office">Their office tickets it</option>
+                  <option value="manual">Staff send the PNR by hand</option>
+                  <option value="queue">Automatic: place the booking on their queue</option>
+                  <option value="owner_transfer">Automatic: transfer the booking to their office</option>
+                  <option value="ticketing_office">Automatic: their office tickets it</option>
                 </Field>
+                <p className={hint}>
+                  {values.handoff_method === "manual"
+                    ? "A paid booking waits in the Ticketing Queue as \"To send\", and admins get a notification. You copy its details to any consolidator in the list and mark it sent. Nothing else to set here."
+                    : "Our system hands every paid booking to the consolidator below inside Amadeus, using their office ID."}
+                </p>
               </div>
-              <div>
-                <label className={label} htmlFor="consolidator_office_id">Consolidator office ID</label>
-                <Field id="consolidator_office_id" name="consolidator_office_id" className={input} placeholder="e.g. LOSN82100" maxLength={9} />
-                <ErrorMessage name="consolidator_office_id" component="p" className={err} />
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className={label} htmlFor="queue_number">Queue</label>
-                  <Field id="queue_number" name="queue_number" className={input} inputMode="numeric" placeholder="e.g. 50" />
-                  <ErrorMessage name="queue_number" component="p" className={err} />
+              {values.handoff_method !== "manual" && (() => {
+                const options = consolidators.filter((c) => canTakeAutomatic(c) || String(c.id) === values.automatic_consolidator);
+                return (
+                  <div>
+                    <label className={label} htmlFor="automatic_consolidator">Consolidator for automatic handoff</label>
+                    <Field as="select" id="automatic_consolidator" name="automatic_consolidator" className={input}>
+                      <option value="">Choose one</option>
+                      {options.map((c) => (
+                        <option key={c.id} value={String(c.id)}>{c.name} · {c.office_id || "no office ID"}</option>
+                      ))}
+                    </Field>
+                    <p className={hint}>
+                      {consolidators.some(canTakeAutomatic)
+                        ? "Only consolidators on Amadeus with an office ID can be chosen."
+                        : "None can be chosen yet: add one on Amadeus with its office ID to the list above."}
+                    </p>
+                    <ErrorMessage name="automatic_consolidator" component="p" className={err} />
+                  </div>
+                );
+              })()}
+              {(values.handoff_method === "queue" || values.handoff_method === "ticketing_office") && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className={label} htmlFor="queue_number">Queue</label>
+                    <Field id="queue_number" name="queue_number" className={input} inputMode="numeric" placeholder="e.g. 50" />
+                    <p className={hint}>{values.handoff_method === "queue" ? "Their queue the booking is placed on." : "Optional: also place it on this queue."}</p>
+                    <ErrorMessage name="queue_number" component="p" className={err} />
+                  </div>
+                  <div>
+                    <label className={label} htmlFor="queue_category">Category</label>
+                    <Field id="queue_category" name="queue_category" className={input} inputMode="numeric" />
+                    <ErrorMessage name="queue_category" component="p" className={err} />
+                  </div>
                 </div>
-                <div>
-                  <label className={label} htmlFor="queue_category">Category</label>
-                  <Field id="queue_category" name="queue_category" className={input} inputMode="numeric" />
-                  <ErrorMessage name="queue_category" component="p" className={err} />
-                </div>
-              </div>
-              <div>
-                <label className={label} htmlFor="form_of_payment">Form of payment on the booking</label>
-                <Field as="select" id="form_of_payment" name="form_of_payment" className={input}>
-                  <option value="none">None (consolidator adds it)</option>
-                  <option value="ACCOUNT">Account</option>
-                  <option value="CASH">Cash</option>
-                  <option value="NONREFUNDABLE">Non-refundable</option>
-                </Field>
-                <p className={hint}>Amadeus only accepts this when the booking is created.</p>
-              </div>
+              )}
             </div>
           </section>
 
@@ -219,6 +252,16 @@ const TicketingSettingsForm = () => {
             <div>
               <h2 id="pnr-h" className={h2}>On the booking</h2>
               <p className={hint}>Added to every airline booking (PNR) we create.</p>
+            </div>
+            <div className="md:max-w-[50%]">
+              <label className={label} htmlFor="form_of_payment">Form of payment on the booking</label>
+              <Field as="select" id="form_of_payment" name="form_of_payment" className={input}>
+                <option value="none">None (consolidator adds it)</option>
+                <option value="ACCOUNT">Account</option>
+                <option value="CASH">Cash</option>
+                <option value="NONREFUNDABLE">Non-refundable</option>
+              </Field>
+              <p className={hint}>Amadeus only accepts this when the booking is created.</p>
             </div>
             <div>
               <label className={label} htmlFor="remark">Remark</label>

@@ -20,7 +20,7 @@ const RouteFaresSection = () => {
     try {
       setFares(await FlightsHomeService.listFares());
     } catch (e) {
-      showErrorToast({ message: pricingErrorMessage(e) });
+      showErrorToast({ message: pricingErrorMessage(e, "Only super admins and roles with Content Management can change Flights Home.") });
     } finally {
       setLoading(false);
     }
@@ -34,7 +34,7 @@ const RouteFaresSection = () => {
       showSuccessToast({ message: `Prices refreshed (${res.data.searches} searches)` });
       load();
     } catch (e) {
-      showErrorToast({ message: pricingErrorMessage(e) });
+      showErrorToast({ message: pricingErrorMessage(e, "Only super admins and roles with Content Management can change Flights Home.") });
     } finally {
       setRefreshing(false);
     }

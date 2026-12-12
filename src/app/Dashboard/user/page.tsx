@@ -5,6 +5,7 @@ import DateRangeDialog, {
   DatePairDialog,
 } from "@/components/reuseables/DateDialog";
 import { useExportCSV } from "@/hooks/api/user";
+import { useAuthContext } from "@/context/AuthContext";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { format } from "date-fns";
 import { FilterDropdown } from "@/components/reuseables/FilterDropdown";
@@ -23,6 +24,7 @@ const Filter = () => {
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedOption, setSelectedOption] = useState("");
   const { onExportCSV } = useExportCSV();
+  const isSuperuser = Boolean(useAuthContext()?.user?.isSuperuser);
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [activeTab, setActiveTab] = useState("registerUser");
 
@@ -80,6 +82,8 @@ const Filter = () => {
                 </TabsTrigger>
               </TabsList>
 
+              {/* Exporting every customer's details: super admins only */}
+              {isSuperuser && (
               <div
                 className="flex items-center space-x-2 lg:py-4 lg:px-6 bg-[#FF6F1E] rounded-[8px] cursor-pointer p-[6px]"
                 onClick={handleExport}
@@ -93,6 +97,7 @@ const Filter = () => {
                   Export as CSV file
                 </span>
               </div>
+              )}
             </div>
 
             <div className="flex space-y-[12px] lg:space-y-0 lg:space-x-4 justify-between flex-col lg:flex-row items-center">

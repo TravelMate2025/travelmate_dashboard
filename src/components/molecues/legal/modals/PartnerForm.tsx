@@ -87,7 +87,8 @@ const PartnerForm = ({
     } else {
       onSubmit(formData);
     }
-     setFormData(defaultData);
+    // No reset here: a refused save keeps what was typed so it can be fixed.
+    // A saved partner closes the form, and the form starts empty when opened.
   };
 
   useEffect(() => {
@@ -114,7 +115,9 @@ const PartnerForm = ({
 
   return (
     <Dialog open={showAddPartnersModal} onOpenChange={setShowAddPartnersModal}>
-      <DialogContent className="w-full lg:max-w-4xl max-w-sm p-8 rounded-lg bg-white shadow-2xl absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2">
+      {/* Stays on screen (fixed, from the dialog itself) and scrolls when the
+          filled form is taller than the window, so Save and Cancel stay reachable */}
+      <DialogContent className="w-full lg:max-w-4xl max-w-sm p-8 rounded-lg bg-white shadow-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader className="text-justify">
           <DialogTitle className="text-xl font-bold text-[#181818]  text-justify">
             Add trusted Partners
@@ -270,6 +273,7 @@ const PartnerForm = ({
             <button
               className="bg-[#023E8A] flex items-center justify-center text-white p-2 rounded-md w-full cursor-pointer disabled:cursor-auto disabled:bg-gray-300 disabled:text-gray-500"
               onClick={handleSubmit}
+              disabled={loadingSave}
             >
               {loadingSave && <LoadingIcon />}
               <span className="pl-2"> Save</span>

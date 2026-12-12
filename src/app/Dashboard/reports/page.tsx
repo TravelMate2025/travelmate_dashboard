@@ -34,14 +34,20 @@ import env from "@/config/env";
 import { useAuthContext } from "@/context/AuthContext";
 import { showErrorToast, showSuccessToast } from "@/utils/toasters";
 import { exportStats, fetchReports } from "@/services/reports";
+import { useMyAccess } from "@/hooks/api/admin/access";
 
 type Summary = {
   booking_growth_percentage: number;
   total_bookings: number;
   total_users: number;
   user_growth_percentage: number;
-  total_revenue: number;
-  revenue_growth_percentage: number;
+  total_revenue?: number;
+  revenue_growth_percentage?: number;
+  total_customers?: number;
+  total_earned?: number;
+  earned_growth_percentage?: number;
+  unconverted_bookings?: number;
+  earned_not_recorded_bookings?: number;
 };
 
 type Breakdown = {
@@ -57,12 +63,16 @@ type Breakdown = {
 type Combined = {
   label: string;
   bookings: number;
-  revenue: number;
+  revenue?: number;
+  earned?: number;
 };
 
 export default function ReportsPage() {
   const APP_STATE = useAuthContext();
   const isSuperadmin = APP_STATE?.user?.isSuperuser;
+  // Money figures: super admins and roles with Reports & Analytics (who are the only ones on this page)
+  const access = useMyAccess();
+  const showMoney = Boolean(isSuperadmin || access?.can.reports);
   const latestRequestIdRef = useRef(0);
 
   const [activeTab, setActiveTab] = useState("overview");
@@ -382,7 +392,7 @@ export default function ReportsPage() {
             {/* Metric Cards */}
             <div
               className={`grid gap-4 ${
-                isSuperadmin ? "md:grid-cols-3" : "md:grid-cols-2"
+                showMoney ? "md:grid-cols-4" : "md:grid-cols-2"
               } mb-8`}
             >
               <Card className="bg-green-50 w-full">
@@ -390,7 +400,7 @@ export default function ReportsPage() {
                   <div className="flex items-center gap-2">
                     <Users className="h-5 w-5" />
                     <span className="text-sm font-medium text-muted-foreground">
-                      Total Users
+                      New users
                     </span>
                   </div>
                   <div className="mt-2">
@@ -401,6 +411,9 @@ export default function ReportsPage() {
                       {overviewData?.user_growth_percentage ?? 0}% from last
                       period
                     </span>
+                    <p className="text-[12px] text-muted-foreground mt-1">
+                      Sign-ups in this period. {overviewData?.total_customers?.toLocaleString() ?? 0} customer accounts in all.
+                    </p>
                   </div>
                 </CardContent>
               </Card>
@@ -410,7 +423,7 @@ export default function ReportsPage() {
                   <div className="flex items-center gap-2">
                     <BookOpen className="h-5 w-5" />
                     <span className="text-sm font-medium text-muted-foreground">
-                      Total Bookings
+                      Paid bookings
                     </span>
                   </div>
                   <div className="mt-2">
@@ -425,13 +438,13 @@ export default function ReportsPage() {
                 </CardContent>
               </Card>
 
-              {isSuperadmin && (
+              {showMoney && (
                 <Card className="bg-orange-50">
                   <CardContent className="p-6">
                     <div className="flex items-center gap-2">
                       <DollarSign className="h-5 w-5" />
                       <span className="text-sm font-medium text-muted-foreground">
-                        Total Revenue
+                        Customers paid
                       </span>
                     </div>
                     <div className="mt-2">
@@ -442,11 +455,45 @@ export default function ReportsPage() {
                         {overviewData?.revenue_growth_percentage ?? 0}% from
                         last period
                       </span>
+                      <p className="text-[12px] text-muted-foreground mt-1">Everything customers paid, less refunds.</p>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+
+              {showMoney && (
+                <Card className="bg-emerald-50">
+                  <CardContent className="p-6">
+                    <div className="flex items-center gap-2">
+                      <DollarSign className="h-5 w-5" />
+                      <span className="text-sm font-medium text-muted-foreground">
+                        What we earned
+                      </span>
+                    </div>
+                    <div className="mt-2">
+                      <span className="text-2xl font-bold">
+                        {formatCurrency(overviewData?.total_earned ?? 0)}
+                      </span>
+                      <span className="ml-2 text-sm text-emerald-700">
+                        {overviewData?.earned_growth_percentage ?? 0}% from last period
+                      </span>
+                      <p className="text-[12px] text-muted-foreground mt-1">Our markup on flights. Hotels and transfers aren&apos;t included: the partner sets their price.</p>
                     </div>
                   </CardContent>
                 </Card>
               )}
             </div>
+
+            {showMoney && (
+              <p className="text-[12px] text-muted-foreground -mt-4 mb-6">
+                All amounts are in naira, converted at the exchange rate of the day the customer paid. A booking counts on the day it was paid;
+                cancelled bookings don&apos;t count, and refunds are taken off.
+                {(overviewData?.earned_not_recorded_bookings ?? 0) > 0 &&
+                  ` ${overviewData?.earned_not_recorded_bookings} hotel or transfer booking(s) in this period have no markup recorded.`}
+                {(overviewData?.unconverted_bookings ?? 0) > 0 &&
+                  ` ${overviewData?.unconverted_bookings} booking(s) are left out of the money totals: no exchange rate for their currency.`}
+              </p>
+            )}
 
             {/* Charts */}
             <Tabs
@@ -477,7 +524,7 @@ export default function ReportsPage() {
                     <Users className="h-4 w-4" />
                     User Activities
                   </TabsTrigger>
-                  {isSuperadmin && (
+                  {showMoney && (
                     <TabsTrigger
                       value="revenue-analysis"
                       className="flex items-center gap-2"
@@ -523,7 +570,7 @@ export default function ReportsPage() {
                             <Tooltip
                               formatter={(value, name) => [
                                 typeof value === "number"
-                                  ? name === "Revenue"
+                                  ? name === "Revenue" || name === "We earned"
                                     ? formatCurrency(Number(value))
                                     : value.toLocaleString()
                                   : value,
@@ -542,11 +589,19 @@ export default function ReportsPage() {
                               name="Bookings"
                               yAxisId="left"
                             />
-                            {isSuperadmin && (
+                            {showMoney && (
                               <Bar
                                 dataKey="revenue"
                                 fill="#f97316"
                                 name="Revenue"
+                                yAxisId="right"
+                              />
+                            )}
+                            {showMoney && (
+                              <Bar
+                                dataKey="earned"
+                                fill="#059669"
+                                name="We earned"
                                 yAxisId="right"
                               />
                             )}
@@ -662,7 +717,7 @@ export default function ReportsPage() {
                   </TabsContent>
 
                   {/* REVENUE ANALYSIS CHART - IMPROVED */}
-                  {isSuperadmin && (
+                  {showMoney && (
                     <TabsContent value="revenue-analysis" className="mt-0">
                       <h3 className="text-lg font-semibold mb-4">
                         Revenue Analysis

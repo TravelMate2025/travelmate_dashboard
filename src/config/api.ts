@@ -41,6 +41,7 @@ const api = () => {
     superadminRoles: API_BASE + "/superadmin/roles/",
     roles: API_BASE + "/admin/me/",
     myRoles: API_BASE + "/admin/me/roles/",
+    myAccess: API_BASE + "/admin/me/access/",
     usercount: API_BASE + "/admin/dashboard/user-count/",
     dashboardbookings: API_BASE + "/admin/dashboard/stats/",
     reportBookingsBreakdown: API_BASE + "/admin/reports/bookings/breakdown/",
@@ -61,6 +62,8 @@ const api = () => {
     // Paid bookings waiting for tickets, and their actions (flights_plan.md F6)
     flightsTicketingQueue: API_BASE + "/v2/admin/flights/bookings",
     flightsConsolidatorQueue: API_BASE + "/v2/admin/flights/queue",
+    // Consolidators staff send PNRs to by hand (manual handoff)
+    flightsConsolidators: API_BASE + "/v2/admin/flights/consolidators",
     upload: API_BASE + "/upload/",
     notification: API_BASE + "/notifications/",
     notificationBulkDelete: API_BASE + "/notifications/bulk-delete/",
