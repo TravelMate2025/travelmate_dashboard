@@ -6,6 +6,7 @@ import env from "@/config/env";
 import axios, { AxiosError } from "axios";
 import { AuthInterface } from "@/services/auth/types";
 import instance from "@/hooks/initializers/useAxiosDefaults";
+import { forgetActive, markActive } from "@/utils/lastActive";
 
 const getAuthErrorPayload = (error: unknown) => {
   if (axios.isAxiosError(error)) {
@@ -54,6 +55,7 @@ export const useLoginUser = ({ Service }: { Service: AuthInterface }) => {
       };
 
       await syncAuthSession(nextState);
+      markActive(); // a fresh sign-in starts the 30 minutes again
       updateAppState(nextState);
 
       showSuccessToast({
@@ -141,6 +143,7 @@ export function useLogout() {
       };
 
       await clearAuthSession().catch(() => null);
+      forgetActive();
       updateAppState(INITIAL_APP_STATE);
 
       // Redirect to login
