@@ -18,7 +18,9 @@ class Service implements AuthInterface {
     return instance.post(env.api.user + "/reset_password/", payload);
   }
   verifyToken({ payload }: TVerifyOTP) {
-    return instance.post(env.api.user + "/validate_reset_token/", payload);
+    // The server's address uses hyphens; "validate_reset_token" looked like a user
+    // id, needed a sign-in, and the 401 sent people back to the login screen
+    return instance.post(env.api.user + "/validate-reset-token/", payload);
   }
   resendResetToken({ payload }: TResendResetToken) {
     return instance.post(env.api.user + "/resend_reset_token/", payload);
