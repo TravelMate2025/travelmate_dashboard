@@ -179,9 +179,14 @@ export function useVerifyOtp({ Service }: { Service: AuthInterface }) {
       successCallback?.(res?.data?.message || "Token verified successfully");
     } catch (error: unknown) {
       const payload = getAuthErrorPayload(error);
+      const serverMessage = (payload as { Message?: unknown }).Message;
       showErrorToast({
-        message: (Array.isArray(payload.token) ? payload.token?.[0] : undefined) || "Invalid credentials!",
+        message:
+          (Array.isArray(payload.token) ? payload.token?.[0] : undefined) ||
+          (typeof serverMessage === "string" ? serverMessage : undefined) ||
+          "That code didn't work. Check it, or ask for a new one.",
       });
+      errorCallback?.({ message: typeof serverMessage === "string" ? serverMessage : undefined });
     } finally {
       setLoading(false);
     }

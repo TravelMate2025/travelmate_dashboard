@@ -73,8 +73,9 @@ const OtpComponent = ({
       successCallback: (message: string) => {
         handleSuccess({ message, targetPage: "newPassword" });
       },
-      errorCallback: ({ message }: { message: string }) => {
-        router.push("/auth/reset-password");
+      // Wrong or expired code: stay here to try again or ask for a new one
+      errorCallback: () => {
+        setForm((prev: any) => ({ ...(prev || {}), otp: "" }));
       },
     });
   };
