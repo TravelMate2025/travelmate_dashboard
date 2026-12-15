@@ -31,6 +31,7 @@ import {
 } from "@/hooks/api/notification";
 import { showInfoToast } from "@/utils/toasters";
 import { lastActive, markActive } from "@/utils/lastActive";
+import { useStillWorking } from "@/utils/stillWorking";
 import type { AppNotification } from "@/hooks/api/notification";
 
 export const DASHBOARD_INACTIVITY_TIMEOUT_MS = 30 * 60 * 1000;
@@ -57,6 +58,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
   const APP_STATE = useAuthContext();
   const isSuperuser = Boolean(APP_STATE?.user?.isSuperuser);
   const access = useMyAccess();
+  // Hours active on Staff Activity: every signed-in admin, only while working
+  useStillWorking(Boolean(APP_STATE?.accessToken));
   const visibleNavItems = useMemo(
     () =>
       navItems.filter(
