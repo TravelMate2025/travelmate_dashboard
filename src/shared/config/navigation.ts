@@ -107,6 +107,13 @@ const allNavItems: NavigationItem[] = [
     iconActive: "/assets/icons/a-sidebar-role.svg",
     requiresSuperuser: true,
   },
+  {
+    icon: "/assets/icons/side-report.svg",
+    label: "Staff Activity",
+    href: "/Dashboard/staff-activity",
+    iconActive: "/assets/icons/a-sidebar-report.svg",
+    requiresSuperuser: true,
+  },
 ];
 
 /** The menu, without the pages of products that are switched off. */

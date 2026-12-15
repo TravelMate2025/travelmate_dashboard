@@ -42,6 +42,8 @@ const api = () => {
     roles: API_BASE + "/admin/me/",
     myRoles: API_BASE + "/admin/me/roles/",
     myAccess: API_BASE + "/admin/me/access/",
+    // Staff activity log and monthly summary (super admins; ping: any staff)
+    staffActivity: API_BASE + "/admin/staff-activity/",
     usercount: API_BASE + "/admin/dashboard/user-count/",
     dashboardbookings: API_BASE + "/admin/dashboard/stats/",
     reportBookingsBreakdown: API_BASE + "/admin/reports/bookings/breakdown/",
