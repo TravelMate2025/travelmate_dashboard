@@ -15,6 +15,7 @@ import {
 import { Checkbox } from "@/components/ui/checkbox";
 import RoleManagement from "../../../components/molecues/admin/RoleManagement";
 import RoleAssignment from "../../../components/molecues/admin/RoleAssignment";
+import StaffWithoutRole from "@/components/pages/staff-admin/StaffWithoutRole";
 import { showErrorToast, showSuccessToast } from "@/utils/toasters";
 import Loading from "./loading";
 import { LoaderCircleIcon } from "lucide-react";
@@ -484,6 +485,12 @@ const AdminRolesPage: React.FC = () => {
                   >
                     Role Assignments
                   </TabsTrigger>
+                  <TabsTrigger
+                    value="staff-without-role"
+                    className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-4 py-2 cursor-pointer"
+                  >
+                    Staff with no role
+                  </TabsTrigger>
                 </TabsList>
                 <TabsContent value="role-management" className="space-y-4">
                   <RoleManagement
@@ -510,6 +517,9 @@ const AdminRolesPage: React.FC = () => {
                     revokeInvite={revokeInvite}
                     refreshRoles={fetchAllRoles}
                   />
+                </TabsContent>
+                <TabsContent value="staff-without-role" className="space-y-4">
+                  <StaffWithoutRole />
                 </TabsContent>
               </Tabs>
             </div>

@@ -54,6 +54,29 @@ export const assignUserToRole = (roleId: string, payload: RoleEmailPayload) => i
  *  A new invite brings them back. Super admins only. */
 export const removeFromStaff = (email: string) =>
     instance.post<{ message: string; chats_returned: number; tickets_returned: number }>(`${env.api.adminStaffRemove}`, { email });
+/** A staff account as the delete check sees it: can_delete only when nothing is on
+ *  record (no chats, tickets, bookings, Staff Activity steps or time worked). */
+export type StaffAccount = {
+    email: string;
+    name: string;
+    date_joined: string | null;
+    last_login: string | null;
+    can_delete: boolean;
+    work: string[];
+};
+/** Delete a staff account that was never used for work. Super admins only;
+ *  refused (400) if anything is on record. */
+export const deleteStaff = (email: string) =>
+    instance.post<{ message: string }>(`${env.api.adminStaffDelete}`, { email });
+/** Active staff accounts with no role: they show on no role page. */
+export const fetchStaffWithoutRole = () =>
+    instance.get<{ results: StaffAccount[] }>(`${env.api.adminStaffNoRole}`);
+/** For each email, whether the account can be deleted. */
+export const checkStaff = (emails: string[]) => {
+    const params = new URLSearchParams();
+    emails.forEach((e) => params.append("email", e));
+    return instance.get<{ results: Record<string, StaffAccount> }>(`${env.api.adminStaffCheck}?${params.toString()}`);
+};
 export const removeUsersFromRole = (roleId: string, payload: RoleEmailPayload) => instance.post(`${env.api.superadmin}roles/${roleId}/remove/`, payload);
 export const inviteSupes = (payload: InviteSupes) => instance.post(
     `${env.api.superadmin}superadmins/invite/`,
