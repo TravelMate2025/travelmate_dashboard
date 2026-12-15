@@ -16,8 +16,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SearchIcon, X } from "lucide-react";
 import Loading from "../../loading";
-import { showErrorToast } from "@/utils/toasters";
-import { assignUserToRole, fetchRoles, removeUsersFromRole } from "@/services/admin";
+import { showErrorToast, showSuccessToast } from "@/utils/toasters";
+import { assignUserToRole, fetchRoles, removeFromStaff, removeUsersFromRole } from "@/services/admin";
 import { getRoleDisplayName } from "@/utils/roles";
 
 type AssignedUser = {
@@ -58,6 +58,29 @@ const ManageUsers = () => {
   );
   const [isLoadRemove, setIsLoadRemove] = useState(false);
   const [isLoadAdd, setIsLoadAdd] = useState(false);
+  // Remove from staff: one person, with its own confirmation
+  const [staffToRemove, setStaffToRemove] = useState<AssignedUser | null>(null);
+  const [removingStaff, setRemovingStaff] = useState(false);
+
+  const confirmRemoveFromStaff = async () => {
+    if (!staffToRemove) return;
+    setRemovingStaff(true);
+    try {
+      const res = await removeFromStaff(staffToRemove.email.trim());
+      const back = res.data.chats_returned + res.data.tickets_returned;
+      showSuccessToast({
+        message: `${staffToRemove.email} was removed from staff`,
+        description: back ? `${res.data.chats_returned} open chat(s) and ${res.data.tickets_returned} ticket(s) went back to the queue.` : undefined,
+      });
+      setStaffToRemove(null);
+      setSelectedUserIdRemove((prev) => prev.filter((id) => id !== staffToRemove.id));
+      await fetchRole();
+    } catch (error: any) {
+      showErrorToast({ message: error?.response?.data?.message || "Couldn't remove them from staff. Please try again." });
+    } finally {
+      setRemovingStaff(false);
+    }
+  };
 
   const currentRole = roles.find((role) => String(role.id) === String(roleId));
 
@@ -398,6 +421,10 @@ const ManageUsers = () => {
             <TabsContent value="removeExistingUser" className="space-y-8 px-3">
               <div>
                 <p className="font-bold">Select Users to remove</p>
+                <p className="text-[13px] text-[#4E4F52] mt-1 leading-relaxed">
+                  <strong>Remove</strong> takes the selected people off this role only: they keep any other role, and someone with no role left sees an empty dashboard.{" "}
+                  <strong>Remove from staff</strong> is for someone who has left: they can&apos;t sign in anymore and disappear from every staff list, their open chats and tickets go back to the queue, and their past work stays under their name. Invite them again to bring them back.
+                </p>
                 {roles
                   .filter((role) => String(role.id) === String(roleId))
                   .flatMap((role) => role.assigned_users)
@@ -410,6 +437,15 @@ const ManageUsers = () => {
                         <p>{user.name}</p>
                         <p>{user.email}</p>
                       </div>
+                      <div className="flex items-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setStaffToRemove(user)}
+                        className="text-[13px] font-semibold text-[#D72638] hover:underline whitespace-nowrap"
+                        aria-label={`Remove ${user.email} from staff`}
+                      >
+                        Remove from staff
+                      </button>
                       <input
                         type="checkbox"
                         name={`remove-${user.id}`}
@@ -419,6 +455,7 @@ const ManageUsers = () => {
                         checked={selectedUserIdRemove?.includes(user.id)}
                         onChange={() => handleSelectRemove(user.id)}
                       />
+                      </div>
                     </div>
                   ))}
                 <Button
@@ -432,6 +469,33 @@ const ManageUsers = () => {
             </TabsContent>
           </Tabs>
         </div>
+
+        {/* Remove from staff */}
+        <Dialog open={Boolean(staffToRemove)} onOpenChange={(open) => !open && !removingStaff && setStaffToRemove(null)}>
+          <DialogContent className="w-full lg:max-w-lg max-w-sm p-6 space-y-3">
+            <DialogHeader>
+              <DialogTitle>Remove {staffToRemove?.name || staffToRemove?.email} from staff?</DialogTitle>
+              <DialogDescription className="text-[14px] text-[#4E4F52] leading-relaxed">
+                {staffToRemove?.email}
+              </DialogDescription>
+            </DialogHeader>
+            <ul className="list-disc pl-5 text-[14px] text-[#181818] space-y-1">
+              <li>They&apos;re signed out now and can&apos;t sign in again.</li>
+              <li>They lose every role and disappear from staff lists, Staff Activity included (from next month; this month still shows the days they worked).</li>
+              <li>Chats and tickets they have open go back to the queue for others.</li>
+              <li>Their past chats, tickets and activity stay, under their name.</li>
+              <li>To bring them back, invite them again with a role.</li>
+            </ul>
+            <div className="flex gap-3 justify-end pt-2">
+              <Button variant="outline" onClick={() => setStaffToRemove(null)} disabled={removingStaff}>
+                Cancel
+              </Button>
+              <Button className="bg-[#D72638] hover:bg-red-800" onClick={confirmRemoveFromStaff} disabled={removingStaff}>
+                {removingStaff ? "Removing…" : "Remove from staff"}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
 
         {/* Confirm Member Transfer Modal */}
         <Dialog open={showConfirmModal} onOpenChange={setShowConfirmModal}>

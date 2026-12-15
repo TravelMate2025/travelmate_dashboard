@@ -49,6 +49,11 @@ export const revokeInvites = (id: string, email: string | RoleEmailPayload) => {
     return instance.post(`${env.api.superadmin}roles/${id}/cancel-invite/`, payload);
 };
 export const assignUserToRole = (roleId: string, payload: RoleEmailPayload) => instance.post(`${env.api.superadmin}roles/${roleId}/assign/`, payload);
+/** Remove from staff: the account is switched off (no sign-in, in no staff list);
+ *  their past work stays and their open chats and tickets go back to the queue.
+ *  A new invite brings them back. Super admins only. */
+export const removeFromStaff = (email: string) =>
+    instance.post<{ message: string; chats_returned: number; tickets_returned: number }>(`${env.api.adminStaffRemove}`, { email });
 export const removeUsersFromRole = (roleId: string, payload: RoleEmailPayload) => instance.post(`${env.api.superadmin}roles/${roleId}/remove/`, payload);
 export const inviteSupes = (payload: InviteSupes) => instance.post(
     `${env.api.superadmin}superadmins/invite/`,
