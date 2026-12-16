@@ -63,14 +63,17 @@ export type StaffAccount = {
     last_login: string | null;
     can_delete: boolean;
     work: string[];
+    /** Set for people already removed from staff. */
+    removed_at?: string | null;
 };
 /** Delete a staff account that was never used for work. Super admins only;
  *  refused (400) if anything is on record. */
 export const deleteStaff = (email: string) =>
     instance.post<{ message: string }>(`${env.api.adminStaffDelete}`, { email });
-/** Active staff accounts with no role: they show on no role page. */
+/** Active staff accounts with no role (they show on no role page), and people
+ *  already removed from staff. */
 export const fetchStaffWithoutRole = () =>
-    instance.get<{ results: StaffAccount[] }>(`${env.api.adminStaffNoRole}`);
+    instance.get<{ results: StaffAccount[]; removed?: StaffAccount[] }>(`${env.api.adminStaffNoRole}`);
 /** For each email, whether the account can be deleted. */
 export const checkStaff = (emails: string[]) => {
     const params = new URLSearchParams();
