@@ -423,7 +423,7 @@ const ManageUsers = () => {
               <div>
                 <p className="font-bold">Select Users to remove</p>
                 <p className="text-[13px] text-[#4E4F52] mt-1 leading-relaxed">
-                  <strong>Remove</strong> takes the selected people off this role only: they keep any other role, and someone with no role left sees an empty dashboard.{" "}
+                  <strong>Remove from this role</strong> (tick, then the button below) only takes the selected people off this role: <strong>they can still sign in</strong>, keep any other role, and someone with no role left sees an empty dashboard and is listed under Admin Roles → Staff with no role.{" "}
                   <strong>Remove from staff</strong> is for someone who has left: they can&apos;t sign in anymore and disappear from every staff list, their open chats and tickets go back to the queue, and their past work stays under their name. Invite them again to bring them back.{" "}
                   <strong>Delete</strong> only shows for an account never used for work (no chats, tickets, bookings or activity on record): it&apos;s deleted for good.
                 </p>
@@ -475,7 +475,7 @@ const ManageUsers = () => {
                   className="bg-[#D72638] hover:bg-red-800 cursor-pointer mt-24 w-full text-center"
                   disabled={selectedUserIdRemove.length < 1}
                 >
-                  Remove
+                  Remove from this role
                 </Button>
               </div>
             </TabsContent>
@@ -565,13 +565,14 @@ const ManageUsers = () => {
             <div className="space-y-[40px] flex flex-col items-center">
               <DialogHeader className="text-left">
                 <DialogTitle className="text-xl font-bold text-[#181818]">
-                  Confirm Remove Users?
+                  Remove from this role?
                 </DialogTitle>
               </DialogHeader>
               <DialogDescription className="lg:text-base text-[12px] text-gray-700 text-left px-4 font-[500]">
-                You are about to remove the selected users from{" "}
-                {getRoleDisplayName(currentRole)} role. They will no longer have access to
-                these role permissions. Do you want to proceed?
+                You are about to take the selected people off the{" "}
+                {getRoleDisplayName(currentRole)} role. They lose this role&apos;s pages but{" "}
+                <strong>can still sign in</strong>. If someone has left, cancel and use{" "}
+                <strong>Remove from staff</strong> next to their name instead.
               </DialogDescription>
             </div>
             <div className="flex items-center gap-2 justify-end pt-5">
