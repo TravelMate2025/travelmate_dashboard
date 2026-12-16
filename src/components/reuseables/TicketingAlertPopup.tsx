@@ -143,7 +143,20 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
       try {
         const { data } = await instance.get(`${env.api.notification}?is_read=false`);
         const found = ((data?.results ?? []) as AppNotification[]).map(asAlert).filter((a): a is Alert => !!a);
-        if (!stopped && raise(found, { quiet: first }) && !first) onFoundRef.current?.();
+        if (stopped) return;
+        // Someone else took the chat or ticket (the server marked our alert read):
+        // drop its card. Only when the whole unread list came back in one page.
+        if (!data?.next) {
+          const stillUnread = new Set(((data?.results ?? []) as AppNotification[]).map((n) => String(n.id)));
+          let dropped = false;
+          setAlerts((prev) => {
+            const kept = prev.filter((a) => stillUnread.has(a.id));
+            dropped = kept.length !== prev.length;
+            return dropped ? kept : prev;
+          });
+          if (dropped) onFoundRef.current?.();
+        }
+        if (raise(found, { quiet: first }) && !first) onFoundRef.current?.();
       } catch {
         // try again at the next check
       } finally {
@@ -207,7 +220,7 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
         </p>
       )}
       <p className="mt-2 text-[11px] text-[#4E4F52]">
-        Stays until you open it or press Later. The bell keeps it too.
+        Stays until you open it or press Later, or until another admin takes this chat or ticket. The bell keeps it too.
       </p>
     </div>
   );

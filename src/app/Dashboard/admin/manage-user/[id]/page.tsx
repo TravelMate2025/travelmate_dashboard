@@ -16,8 +16,9 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SearchIcon, X } from "lucide-react";
 import Loading from "../../loading";
-import { showErrorToast } from "@/utils/toasters";
-import { assignUserToRole, fetchRoles, removeUsersFromRole } from "@/services/admin";
+import { showErrorToast, showSuccessToast } from "@/utils/toasters";
+import { assignUserToRole, checkStaff, fetchRoles, removeUsersFromRole, type StaffAccount } from "@/services/admin";
+import { DeleteStaffDialog, RemoveFromStaffDialog } from "@/components/pages/staff-admin/StaffDialogs";
 import { getRoleDisplayName } from "@/utils/roles";
 
 type AssignedUser = {
@@ -58,6 +59,16 @@ const ManageUsers = () => {
   );
   const [isLoadRemove, setIsLoadRemove] = useState(false);
   const [isLoadAdd, setIsLoadAdd] = useState(false);
+  // Remove from staff / Delete: one person, each with its own confirmation
+  const [staffToRemove, setStaffToRemove] = useState<AssignedUser | null>(null);
+  const [staffToDelete, setStaffToDelete] = useState<AssignedUser | null>(null);
+  // Who can be deleted (nothing on record), by email
+  const [deletable, setDeletable] = useState<Record<string, StaffAccount>>({});
+
+  const afterStaffChange = async (person: AssignedUser | null) => {
+    if (person) setSelectedUserIdRemove((prev) => prev.filter((id) => id !== person.id));
+    await fetchRole();
+  };
 
   const currentRole = roles.find((role) => String(role.id) === String(roleId));
 
@@ -121,6 +132,19 @@ const ManageUsers = () => {
   useEffect(() => {
     fetchRole();
   }, []);
+
+  const memberEmails = roles
+    .filter((role) => String(role.id) === String(roleId))
+    .flatMap((role) => role.assigned_users.map((u) => u.email))
+    .filter(Boolean)
+    .join(",");
+
+  useEffect(() => {
+    if (!memberEmails) return;
+    checkStaff(memberEmails.split(","))
+      .then((res) => setDeletable(res.data.results ?? {}))
+      .catch(() => setDeletable({}));
+  }, [memberEmails]);
 
   const usersAssignedToOtherRoles: AssignableUser[] = roles
     .filter((role) => String(role.id) !== String(roleId))
@@ -398,6 +422,11 @@ const ManageUsers = () => {
             <TabsContent value="removeExistingUser" className="space-y-8 px-3">
               <div>
                 <p className="font-bold">Select Users to remove</p>
+                <p className="text-[13px] text-[#4E4F52] mt-1 leading-relaxed">
+                  <strong>Remove from this role</strong> (tick, then the button below) only takes the selected people off this role: <strong>they can still sign in</strong>, keep any other role, and someone with no role left sees an empty dashboard and is listed under Admin Roles → Staff with no role.{" "}
+                  <strong>Remove from staff</strong> is for someone who has left: they can&apos;t sign in anymore and disappear from every staff list, their open chats and tickets go back to the queue, and their past work stays under their name. Invite them again to bring them back.{" "}
+                  <strong>Delete</strong> only shows for an account never used for work (no chats, tickets, bookings or activity on record): it&apos;s deleted for good.
+                </p>
                 {roles
                   .filter((role) => String(role.id) === String(roleId))
                   .flatMap((role) => role.assigned_users)
@@ -410,6 +439,25 @@ const ManageUsers = () => {
                         <p>{user.name}</p>
                         <p>{user.email}</p>
                       </div>
+                      <div className="flex items-center gap-4">
+                      <button
+                        type="button"
+                        onClick={() => setStaffToRemove(user)}
+                        className="text-[13px] font-semibold text-[#D72638] hover:underline whitespace-nowrap"
+                        aria-label={`Remove ${user.email} from staff`}
+                      >
+                        Remove from staff
+                      </button>
+                      {deletable[user.email]?.can_delete && (
+                        <button
+                          type="button"
+                          onClick={() => setStaffToDelete(user)}
+                          className="text-[13px] font-semibold text-[#D72638] hover:underline whitespace-nowrap"
+                          aria-label={`Delete ${user.email}`}
+                        >
+                          Delete
+                        </button>
+                      )}
                       <input
                         type="checkbox"
                         name={`remove-${user.id}`}
@@ -419,6 +467,7 @@ const ManageUsers = () => {
                         checked={selectedUserIdRemove?.includes(user.id)}
                         onChange={() => handleSelectRemove(user.id)}
                       />
+                      </div>
                     </div>
                   ))}
                 <Button
@@ -426,12 +475,24 @@ const ManageUsers = () => {
                   className="bg-[#D72638] hover:bg-red-800 cursor-pointer mt-24 w-full text-center"
                   disabled={selectedUserIdRemove.length < 1}
                 >
-                  Remove
+                  Remove from this role
                 </Button>
               </div>
             </TabsContent>
           </Tabs>
         </div>
+
+        {/* Remove from staff / Delete */}
+        <RemoveFromStaffDialog
+          person={staffToRemove}
+          onClose={() => setStaffToRemove(null)}
+          onDone={() => afterStaffChange(staffToRemove)}
+        />
+        <DeleteStaffDialog
+          person={staffToDelete}
+          onClose={() => setStaffToDelete(null)}
+          onDone={() => afterStaffChange(staffToDelete)}
+        />
 
         {/* Confirm Member Transfer Modal */}
         <Dialog open={showConfirmModal} onOpenChange={setShowConfirmModal}>
@@ -504,13 +565,14 @@ const ManageUsers = () => {
             <div className="space-y-[40px] flex flex-col items-center">
               <DialogHeader className="text-left">
                 <DialogTitle className="text-xl font-bold text-[#181818]">
-                  Confirm Remove Users?
+                  Remove from this role?
                 </DialogTitle>
               </DialogHeader>
               <DialogDescription className="lg:text-base text-[12px] text-gray-700 text-left px-4 font-[500]">
-                You are about to remove the selected users from{" "}
-                {getRoleDisplayName(currentRole)} role. They will no longer have access to
-                these role permissions. Do you want to proceed?
+                You are about to take the selected people off the{" "}
+                {getRoleDisplayName(currentRole)} role. They lose this role&apos;s pages but{" "}
+                <strong>can still sign in</strong>. If someone has left, cancel and use{" "}
+                <strong>Remove from staff</strong> next to their name instead.
               </DialogDescription>
             </div>
             <div className="flex items-center gap-2 justify-end pt-5">
