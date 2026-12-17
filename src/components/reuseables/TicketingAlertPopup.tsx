@@ -141,7 +141,8 @@ const TicketingAlertPopup = ({ liveMessages, onFound }: Props) => {
     let stopped = false;
     const check = async () => {
       try {
-        const { data } = await instance.get(`${env.api.notification}?is_read=false`);
+        // Only pop-up alerts (chats, tickets, ticketing), up to 100: enough to see them all
+        const { data } = await instance.get(`${env.api.notification}?is_read=false&alerts=true&page_size=100`);
         const found = ((data?.results ?? []) as AppNotification[]).map(asAlert).filter((a): a is Alert => !!a);
         if (stopped) return;
         // Someone else took the chat or ticket (the server marked our alert read):
