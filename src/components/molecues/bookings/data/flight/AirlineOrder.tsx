@@ -58,6 +58,7 @@ const STATE_LABELS: Record<string, string> = {
   TICKETING: "With the consolidator",
   TICKETED: "Ticketed",
   FAILED: "Failed",
+  NOT_TICKETED: "Not ticketed in time (rebook or refund in full)",
   CANCELLATION_REQUESTED: "Cancellation requested",
   CANCELLED: "Cancelled",
 };
