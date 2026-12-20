@@ -63,6 +63,8 @@ export type QueueRow = {
   paid_currency: string | null;
   ticketed_at: string | null;
   in_void_window: boolean;
+  /** Paid, not ticketed by its deadline (Amadeus cancelled the PNR): rebook it or refund in full. */
+  not_ticketed?: boolean;
   /** CANCELLATION_REQUESTED only (F8): what the customer asked for. */
   cancellation: { kind: "VOID" | "AIRLINE_REFUND" | string; reason: string; requested_at: string; estimate: string | null } | null;
   /** Flutterwave's fee on the payment, taken off every refund (customers bear it). */
@@ -141,6 +143,10 @@ export const TicketingQueueService = {
   /** F8: the consolidator voided or refunded the ticket; refund this amount (currency paid) and close the booking. */
   async confirmCancellation(id: string, amount: string) {
     return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/confirm-cancellation`, { amount }, { timeout: 120000 })).data;
+  },
+  /** Not ticketed in time: refund everything the customer paid (no fee kept) and close the booking. */
+  async refundInFull(id: string) {
+    return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/refund-in-full`, {}, { timeout: 120000 })).data;
   },
   /** A refund Flutterwave refused (e.g. "Insufficient Wallet Balance"): send it again. */
   async retryRefund(id: string) {
