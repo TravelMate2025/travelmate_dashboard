@@ -81,6 +81,17 @@ export type QueueRow = {
   can_release_pnr: boolean;
   /** The text to paste to the consolidator (PNR, flights, travellers, fare). */
   send_details: string | null;
+  /** The booking's refund, if any (e.g. a refused one under Refunds to send again). */
+  refund?: RowRefund | null;
+  /** Not ticketed in time (or its refused refund): what each refund choice gives back. */
+  refund_options?: RefundOptions | null;
+};
+
+export type RefundAmountChoice = "full" | "less_fee";
+export type RefundOptions = { full: string; less_fee: string; currency: string };
+export type RowRefund = {
+  status: string; amount: string; currency: string; failure_reason: string | null;
+  cause: string | null; amount_choice: RefundAmountChoice | null; choice_reason: string | null;
 };
 
 export type SentTo = { consolidator_id: number; consolidator: string; system: "amadeus" | "other"; by: string; at: string; note: string };
@@ -144,13 +155,13 @@ export const TicketingQueueService = {
   async confirmCancellation(id: string, amount: string) {
     return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/confirm-cancellation`, { amount }, { timeout: 120000 })).data;
   },
-  /** Not ticketed in time: refund everything the customer paid (no fee kept) and close the booking. */
-  async refundInFull(id: string) {
-    return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/refund-in-full`, {}, { timeout: 120000 })).data;
+  /** Not ticketed in time: refund it (in full, or less the Flutterwave fee with a reason) and close the booking. */
+  async refund(id: string, choice: { amount: RefundAmountChoice; reason: string }) {
+    return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/refund`, choice, { timeout: 120000 })).data;
   },
-  /** A refund Flutterwave refused (e.g. "Insufficient Wallet Balance"): send it again. */
-  async retryRefund(id: string) {
-    return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/retry-refund`, {}, { timeout: 120000 })).data;
+  /** A refund Flutterwave refused (e.g. "Insufficient Wallet Balance"): send it again, optionally for another amount. */
+  async retryRefund(id: string, choice?: { amount: RefundAmountChoice; reason: string }) {
+    return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/retry-refund`, choice ?? {}, { timeout: 120000 })).data;
   },
   async consolidatorQueue() {
     return (await instance.get<ConsolidatorQueueItem[]>(env.api.flightsConsolidatorQueue, { timeout: 120000 })).data;

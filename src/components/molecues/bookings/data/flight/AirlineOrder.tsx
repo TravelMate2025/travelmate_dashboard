@@ -1,9 +1,8 @@
 "use client";
 import React, { useState } from "react";
 import { GridValues } from "../../reuseables";
-import { TicketingQueueService } from "@/services/flightsTicketing";
-import { pricingErrorMessage } from "@/hooks/api/pricing";
-import { showErrorToast, showSuccessToast } from "@/utils/toasters";
+import { RefundAmountChoice, RefundOptions } from "@/services/flightsTicketing";
+import RefundDialog from "@/components/pages/flights-ticketing-queue/RefundDialog";
 import { useMyAccess } from "@/hooks/api/admin/access";
 
 // The Amadeus side of a v2 flight booking (backend airline_order, flights_plan.md F4):
@@ -38,7 +37,11 @@ export type AirlineOrderData = {
   refund?: {
     provider: string; status: string; amount: string; currency: string; reason: string; provider_refund_id: string | null; failure_reason: string | null;
     kind?: string | null; estimate?: string | null; airline_confirmed?: boolean | null; settled_amount?: string | null; requested_at?: string | null; settled_at?: string | null;
+    /** NOT_TICKETED: our team refunded a booking not ticketed in time. */
+    cause?: string | null; amount_choice?: RefundAmountChoice | null; choice_reason?: string | null;
   } | null;
+  /** Not ticketed in time (or its refused refund): what each refund choice gives back. */
+  refund_options?: RefundOptions | null;
   cancellation?: { kind?: string; reason?: string; requested_at?: string; estimate?: string | null; confirmed_amount?: string; confirmed_by?: string; confirmed_at?: string } | null;
   in_void_window?: boolean;
   history?: { status: string; at: string; notes: string | null; by: string | null }[];
@@ -117,20 +120,6 @@ const AirlineOrder = ({ data: initial }: { data: AirlineOrderData }) => {
   const canRefund = Boolean(useMyAccess()?.can.flights_refunds);
   const [data, setData] = useState(initial);
   const [retrying, setRetrying] = useState(false);
-  const retryRefund = async () => {
-    if (!data.booking_id) return;
-    setRetrying(true);
-    try {
-      const res = await TicketingQueueService.retryRefund(data.booking_id);
-      setData(res.airline_order as AirlineOrderData);
-      if (res.result === "sent") showSuccessToast({ message: "Refund sent to Flutterwave" });
-      else showErrorToast({ message: "Flutterwave refused the refund again: see the reason below" });
-    } catch (e) {
-      showErrorToast({ message: pricingErrorMessage(e) });
-    } finally {
-      setRetrying(false);
-    }
-  };
   const airlineRecords = data.associated_records.filter((r) => r.system !== "GDS");
   return (
     <div className="rounded-xl border border-[#dfe7f0] bg-white p-5 shadow-[0_8px_24px_rgba(16,42,67,0.04)] space-y-5">
@@ -310,19 +299,36 @@ const AirlineOrder = ({ data: initial }: { data: AirlineOrderData }) => {
               )}
               {data.refund.status === "failed" && data.booking_id && canRefund && (
                 <div className="flex flex-wrap items-center gap-3">
-                  <button type="button" onClick={retryRefund} disabled={retrying}
-                    className="bg-[#023E8A] text-white rounded-[6px] px-3 py-1.5 text-[13px] disabled:opacity-60">
-                    {retrying ? "Sending…" : "Send refund again"}
+                  <button type="button" onClick={() => setRetrying(true)}
+                    className="bg-[#023E8A] text-white rounded-[6px] px-3 py-1.5 text-[13px]">
+                    Send refund again
                   </button>
                   <span className="text-[12px] text-[#4E4F52]">
                     &quot;Insufficient Wallet Balance&quot; means our Flutterwave balance in {data.refund.currency} is too low: top it up in Flutterwave, then send again.
-                    Don&apos;t also refund from the Flutterwave dashboard, or the customer is paid twice.
+                    {data.refund_options && " For a booking not ticketed in time you can also choose the amount less the Flutterwave fee."}
+                    {" "}Don&apos;t also refund from the Flutterwave dashboard, or the customer is paid twice.
                   </span>
+                  {retrying && (
+                    <RefundDialog
+                      bookingId={data.booking_id}
+                      reference={data.reference}
+                      mode="retry"
+                      options={data.refund_options ?? null}
+                      currentAmount={`${data.refund.amount} ${data.refund.currency}`}
+                      onOpenChange={(o) => !o && setRetrying(false)}
+                      onDone={(res) => setData(res.airline_order as AirlineOrderData)}
+                    />
+                  )}
                 </div>
               )}
             </div>
           )}
           {data.refund?.reason && <p className="mt-2 text-[13px] text-[#4E4F52]">{data.refund.reason}</p>}
+          {data.refund?.amount_choice && (
+            <p className="mt-1 text-[13px] text-[#4E4F52]">
+              Amount chosen by staff: {data.refund.amount_choice === "full" ? "the full amount paid" : `less the Flutterwave fee (“${data.refund.choice_reason}”)`}.
+            </p>
+          )}
         </div>
       )}
 
