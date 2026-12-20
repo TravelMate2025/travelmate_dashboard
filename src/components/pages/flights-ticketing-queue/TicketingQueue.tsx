@@ -9,11 +9,13 @@ import MarkTicketedDialog from "./MarkTicketedDialog";
 import ConfirmCancellationDialog from "./ConfirmCancellationDialog";
 import MarkSentDialog, { copyText } from "./MarkSentDialog";
 import ReleasePnrDialog from "./ReleasePnrDialog";
+import RefundInFullDialog from "./RefundInFullDialog";
 
 const th = "px-3 py-3 text-left text-[12px] lg:text-[13px] font-[500] text-[#181818]";
 const td = "px-3 py-3 text-[12px] lg:text-[13px] text-[#181818] align-top";
 const FILTERS = [
   ["PAID,TICKETING", "Waiting for tickets", "Every paid booking that doesn't have all its e-tickets yet. The ones the airline will cancel soonest are at the top."],
+  ["NOT_TICKETED", "Not ticketed in time", "Paid bookings nobody ticketed before the deadline, so Amadeus cancelled the PNR and the airline released the seats. The customer has been told we'll contact them. Either ask a consolidator to rebook the same trip (Copy details) and then use Enter tickets with the new ticket numbers and reference, or use Refund in full."],
   ["TO_SEND", "To send", "Paid bookings a staff member still has to send to a consolidator (\"Staff send the PNR by hand\"). Press Send, pass the details to one of the consolidators, then mark it sent. Send these first: the ones the airline will cancel soonest are at the top."],
   ["WITH_CONSOLIDATOR", "With the consolidator", "Sent to a consolidator and waiting for them to issue the tickets. We check Amadeus for the tickets automatically; when they send ticket numbers another way, use Enter tickets."],
   ["PAID", "Paid, not handed over", "Should stay empty. Paid, but the system couldn't pass the booking on (the reason is shown in red), usually because of Flight ticketing settings. Fix it there, then use Hand over."],
@@ -24,10 +26,11 @@ const FILTERS = [
 const ACTIONS = [
   ["Check now", "Asks Flutterwave about the payment and Amadeus about the tickets and any airline schedule change straight away. This also happens automatically."],
   ["Hand over", "Sends the booking to the consolidator again, using Flight ticketing settings. Use it after fixing a failed handover."],
-  ["Enter tickets", "Type in the 13-digit ticket numbers when the consolidator sends them by email or their portal instead of through Amadeus. The customer is told they're ticketed."],
+  ["Enter tickets", "Type in the 13-digit ticket numbers when the consolidator sends them by email or their portal instead of through Amadeus. The customer is told they're ticketed. For a booking not ticketed in time that a consolidator rebooked, also enter their new booking reference."],
   ["Confirm cancellation", "Use it once the consolidator has voided or refunded the ticket. The amount you enter, less the Flutterwave fee (customers bear it), goes back to the customer through Flutterwave, and the booking is closed."],
   ["Send", "Manual handoff: shows the booking's details (PNR, flights, travellers as on the passport, fare) to copy into your email or message to a consolidator, then records who you sent it to. Send again to switch to the other consolidator."],
   ["Copy details", "Copies those details straight away, without opening Send."],
+  ["Refund in full", "Only for bookings not ticketed in time: sends the customer back everything they paid (we keep no Flutterwave fee, as it was our failure), closes the booking and tells the customer. Needs Flights Operations and Finance."],
   ["Release our PNR", "Only after a consolidator on another system has ticketed in theirs: cancels our own Amadeus booking so the airline doesn't hold the same people twice. The customer isn't refunded or told."],
 ] as const;
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
@@ -40,6 +43,7 @@ const stateLabel = (r: QueueRow) =>
   r.state === "PAID" ? (r.handoff_error ? "Paid · handover failed" : "Paid · handing over")
   : r.state === "TICKETING" && r.to_send ? "To send to a consolidator"
   : r.state === "TICKETING" ? (r.ticketing_status === "partially_ticketed" ? "Partly ticketed" : r.sent ? `With ${r.sent.consolidator}` : "With the consolidator")
+  : r.state === "NOT_TICKETED" ? "Not ticketed in time · rebook or refund"
   : r.state === "TICKETED" ? "Ticketed"
   : r.state === "CANCELLATION_REQUESTED" ? (r.cancellation?.kind === "VOID" ? "Cancel · void the ticket" : "Cancel · airline refund")
   : r.state;
@@ -55,6 +59,7 @@ const TicketingQueue = () => {
   const [confirming, setConfirming] = useState<QueueRow | null>(null);
   const [sending, setSending] = useState<QueueRow | null>(null);
   const [releasing, setReleasing] = useState<QueueRow | null>(null);
+  const [refunding, setRefunding] = useState<QueueRow | null>(null);
   const [queue, setQueue] = useState<ConsolidatorQueueItem[] | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
   const canRefund = Boolean(useMyAccess()?.can.flights_refunds);
@@ -140,7 +145,7 @@ const TicketingQueue = () => {
                   <div className="text-[#4E4F52]">{r.customer}</div>
                 </td>
                 <td className={td}>
-                  <span className={r.to_send ? "font-[600] text-[#B45309]" : ""}>{stateLabel(r)}</span>
+                  <span className={r.state === "NOT_TICKETED" ? "font-[600] text-red-600" : r.to_send ? "font-[600] text-[#B45309]" : ""}>{stateLabel(r)}</span>
                   {r.handoff_error && <div className="text-red-600 mt-1 max-w-[240px]">{r.handoff_error}</div>}
                   {r.sent && (
                     <div className="mt-1 text-[#4E4F52] max-w-[240px]">
@@ -191,11 +196,19 @@ const TicketingQueue = () => {
                         )}
                       </>
                     )}
-                    {(r.state === "PAID" || r.state === "TICKETING") && (
+                    {r.state === "NOT_TICKETED" && r.send_details && (
+                      <button type="button" onClick={() => copyText(r.send_details!)} title={ACTIONS[5][1]} className="border border-[#023E8A] text-[#023E8A] rounded-[6px] px-3 py-1.5">Copy details</button>
+                    )}
+                    {(r.state === "PAID" || r.state === "TICKETING" || r.state === "NOT_TICKETED") && (
                       <button type="button" onClick={() => setMarking(r)} title={ACTIONS[2][1]} className="bg-[#023E8A] text-white rounded-[6px] px-3 py-1.5">Enter tickets</button>
                     )}
+                    {r.state === "NOT_TICKETED" && (canRefund ? (
+                      <button type="button" onClick={() => setRefunding(r)} title={ACTIONS[6][1]} className="border border-red-600 text-red-600 rounded-[6px] px-3 py-1.5">Refund in full</button>
+                    ) : (
+                      <span className="text-[12px] text-[#4E4F52]">Refunding needs a role with both Flights Operations and Finance. Ask a flights supervisor.</span>
+                    ))}
                     {r.can_release_pnr && (
-                      <button type="button" onClick={() => setReleasing(r)} title={ACTIONS[6][1]} className="border border-red-600 text-red-600 rounded-[6px] px-3 py-1.5">Release our PNR</button>
+                      <button type="button" onClick={() => setReleasing(r)} title={ACTIONS[7][1]} className="border border-red-600 text-red-600 rounded-[6px] px-3 py-1.5">Release our PNR</button>
                     )}
                     {r.state === "CANCELLATION_REQUESTED" && (canRefund ? (
                       <button type="button" onClick={() => setConfirming(r)} title={ACTIONS[3][1]} className="bg-[#023E8A] text-white rounded-[6px] px-3 py-1.5">Confirm cancellation</button>
@@ -247,6 +260,7 @@ const TicketingQueue = () => {
 
       {sending && <MarkSentDialog row={sending} onOpenChange={(o) => !o && setSending(null)} onSaved={load} />}
       {releasing && <ReleasePnrDialog row={releasing} onOpenChange={(o) => !o && setReleasing(null)} onSaved={load} />}
+      {refunding && <RefundInFullDialog row={refunding} onOpenChange={(o) => !o && setRefunding(null)} onSaved={load} />}
 
       {marking && (
         <MarkTicketedDialog
@@ -255,7 +269,7 @@ const TicketingQueue = () => {
           bookingId={marking.id}
           reference={marking.reference}
           travelerIds={Array.from({ length: marking.travelers }, (_, i) => String(i + 1))}
-          askReference={marking.manual && marking.sent?.system === "other"}
+          askReference={(marking.manual && marking.sent?.system === "other") || marking.state === "NOT_TICKETED"}
           onSaved={load}
         />
       )}
