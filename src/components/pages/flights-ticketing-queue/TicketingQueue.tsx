@@ -83,6 +83,7 @@ const TicketingQueue = () => {
       const res = action === "resync" ? await TicketingQueueService.resync(row.id) : await TicketingQueueService.handoff(row.id);
       const messages: Record<string, string> = {
         ticketed: "All travellers are ticketed", partial: "Some travellers are ticketed", waiting: "No tickets yet",
+        missing: "Amadeus no longer has this booking: it's now under Not ticketed in time (or, if a consolidator on another system has it, check with them)",
         handed_off: "Handed over to the consolidator", failed: "Handover failed: see the reason in the row", error: "Couldn't read the order from Amadeus",
         "schedule unchanged": "No schedule changes from the airline", "schedule changed": "The airline changed the schedule: see the booking",
         "schedule error": "Couldn't read the order from Amadeus", "schedule skipped": "Nothing to check",
