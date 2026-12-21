@@ -1,15 +1,15 @@
 "use client";
 import React, { useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { ActionResult, RefundAmountChoice, RefundOptions, TicketingQueueService } from "@/services/flightsTicketing";
-import { ticketingErrorMessage } from "./errorMessage";
+import { ActionResult, RefundAmountChoice, RefundOptions } from "@/services/flightsTicketing";
+import { RefundMode, useSendRefund } from "@/hooks/api/flightsTicketing";
 import { showErrorToast, showSuccessToast } from "@/utils/toasters";
 
 type Props = {
   bookingId: string;
   reference: string;
   /** refund: a booking not ticketed in time; retry: send a refund Flutterwave refused again. */
-  mode: "refund" | "retry";
+  mode: RefundMode;
   /** What each choice gives back; null when there's no choice (another kind of refund) or the fee can't be read now. */
   options: RefundOptions | null;
   /** retry without options: the refund's current amount, e.g. "350000.00 NGN". */
@@ -31,30 +31,19 @@ const RESULTS: Record<string, [ok: boolean, text: string]> = {
 const RefundDialog = ({ bookingId, reference, mode, options, currentAmount, onOpenChange, onDone }: Props) => {
   const [choice, setChoice] = useState<RefundAmountChoice>("full");
   const [reason, setReason] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const { send, saving, error } = useSendRefund();
   const money = (amount: string) => `${amount} ${options?.currency ?? ""}`.trim();
   const amount = options ? money(choice === "full" ? options.full : options.less_fee) : currentAmount ?? "";
   const needsReason = choice === "less_fee" && !reason.trim();
 
   const submit = async () => {
-    setSaving(true);
-    setError(null);
-    try {
-      const body = options ? { amount: choice, reason: reason.trim() } : undefined;
-      const res = mode === "refund"
-        ? await TicketingQueueService.refund(bookingId, body ?? { amount: "full", reason: "" })
-        : await TicketingQueueService.retryRefund(bookingId, body);
-      const [ok, text] = RESULTS[res.result] ?? [true, `Done (${res.result})`];
-      if (ok) showSuccessToast({ message: text });
-      else showErrorToast({ message: text });
-      onDone(res);
-      onOpenChange(false);
-    } catch (err) {
-      setError(ticketingErrorMessage(err));
-    } finally {
-      setSaving(false);
-    }
+    const res = await send(bookingId, mode, options ? { amount: choice, reason: reason.trim() } : undefined);
+    if (!res) return; // the error shows in the dialog
+    const [ok, text] = RESULTS[res.result] ?? [true, `Done (${res.result})`];
+    if (ok) showSuccessToast({ message: text });
+    else showErrorToast({ message: text });
+    onDone(res);
+    onOpenChange(false);
   };
 
   return (
