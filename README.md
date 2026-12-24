@@ -83,6 +83,9 @@ Configured aliases (see `tsconfig.json`):
 
 ## Notes For Contributors
 
+Read **[CLAUDE.md](CLAUDE.md)** first: it is the full guide (structure, rules, checklist). The notes below are its short version.
+
+
 - Prefer editing/adding domain API logic in `src/services/*` and consume via hooks in `src/hooks/api/*`.
 - Keep route files in `src/app/*` focused on composition and page-level orchestration.
 - Use trailing slashes for backend endpoints where required by the API.
