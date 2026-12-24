@@ -67,6 +67,8 @@ const api = () => {
     flightsTicketingSettings: API_BASE + "/v2/admin/flights/ticketing-settings",
     // Paid bookings waiting for tickets, and their actions (flights_plan.md F6)
     flightsTicketingQueue: API_BASE + "/v2/admin/flights/bookings",
+    // QR codes (backend qr_codes_plan.md): super admins and Content Management
+    qrCodes: API_BASE + "/v2/admin/qr-codes/",
     flightsConsolidatorQueue: API_BASE + "/v2/admin/flights/queue",
     // Consolidators staff send PNRs to by hand (manual handoff)
     flightsConsolidators: API_BASE + "/v2/admin/flights/consolidators",
