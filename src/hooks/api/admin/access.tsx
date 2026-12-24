@@ -68,7 +68,7 @@ export const PERMISSION_GROUP_HELP: Record<string, string> = {
     "Ticketing Queue: send paid flights to a consolidator, enter tickets, release PNRs. Gets the new-booking pop-up. Refunds also need Finance.",
   finance:
     "Pricing (our markup on flights, hotels and transfers) and service commissions: only Finance can change prices. With Flights Operations in the same role: confirm flight refunds.",
-  "content-management": "CMS (policies, about us, partners) and Flights Home (campaigns, popular routes). Not prices: those are Finance's.",
+  "content-management": "CMS (policies, about us, partners), Flights Home (campaigns, popular routes) and QR codes (make, download, track scans). Not prices: those are Finance's.",
   "booking-management": "Bookings: see and change all hotel, transfer and flight bookings. (Flights Operations and Finance can see them, not change them.)",
   "user-management": "Users: see customer accounts and deactivate or reactivate them. Exporting and deleting customers stay with super admins.",
   "flights-settings": "Flights Ticketing: change the ticketing settings (handoff, time to pay, deadlines, which flights we sell) and the consolidator list. Give it only to a senior role.",

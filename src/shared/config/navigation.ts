@@ -51,6 +51,13 @@ const allNavItems: NavigationItem[] = [
   },
   {
     icon: "/assets/icons/side-cms.svg",
+    label: "QR codes",
+    requires: "content",
+    href: "/Dashboard/qr-codes",
+    iconActive: "/assets/icons/a-sidebar-cms.svg",
+  },
+  {
+    icon: "/assets/icons/side-cms.svg",
     label: "Flights Home",
     requires: "content",
     href: "/Dashboard/flights-home",
