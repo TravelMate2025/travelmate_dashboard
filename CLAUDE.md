@@ -24,6 +24,7 @@ npm run dev          # http://localhost:3001
 npm run build        # production build
 npm run lint         # ESLint (next lint)
 npm run typecheck    # tsc --noEmit — must not report MORE errors than development
+npm test             # Vitest (unit + component tests, MSW fake backend)
 ```
 
 Environment (Vercel or `.env.local`):
@@ -56,7 +57,7 @@ Environment (Vercel or `.env.local`):
 | UI primitives | Radix UI via shadcn components in `src/components/ui` | Reuse before building new |
 | Icons | `lucide-react` | Don't add another icon set |
 | HTTP | Axios, one shared instance | Calls go through the Next proxy route |
-| Server state | Hooks in `hooks/api` today; **TanStack Query** for new data hooks | See [Data fetching](#data-fetching) |
+| Server state | **TanStack Query** for feature modules (provider in `app/providers`); legacy hooks in `hooks/api` | See [Data fetching](#data-fetching) |
 | Forms | Formik + Yup | Keep for consistency |
 | Charts | Recharts | `chart.js` is unused: don't use it |
 | Rich text | Tiptap | |
@@ -124,7 +125,7 @@ app/  →  features/<domain>  →  components/ui, shared, lib, config
 
 ## Data fetching
 
-- **New data hooks use TanStack Query** (`@tanstack/react-query`; the first PR that needs it adds the provider in `app/providers`). It gives caching, request de-duplication, retries and invalidation instead of hand-written `useState`/`useEffect` loading code.
+- **New data hooks use TanStack Query** (`@tanstack/react-query`, provider `src/lib/query-client.tsx` mounted by `app/providers`; example: `src/features/qr-codes/hooks.ts`). It gives caching, request de-duplication, retries and invalidation instead of hand-written `useState`/`useEffect` loading code.
   - Query keys: `[domain, resource, params]`, for example `["flights", "queue", { tab, page }]`, defined next to the hook.
   - Mutations invalidate exactly the queries they change. No manual refetch chains.
   - Don't poll faster than every 30 s; prefer the WebSocket where the backend sends events.
@@ -188,13 +189,13 @@ app/  →  features/<domain>  →  components/ui, shared, lib, config
 
 ## Testing
 
-The test setup is being introduced (see [Known debt](#known-debt)). Target:
+`npm test` runs Vitest (`vitest.config.ts`, setup in `src/test/`). Render components that use queries with `renderWithQuery` (`src/test/render.tsx`); fake the backend with MSW handlers (`server.use(...)`): a request no handler answers fails the test. Example: `src/features/qr-codes/`.
 
 - **Vitest + React Testing Library + MSW** for hooks, API functions and components with logic (forms, confirm dialogs, permission states).
 - **Playwright** for the few critical flows: sign-in, refund, ticketing queue actions.
 - A bug fix comes with a test that fails without it, once the setup exists.
 
-Until then, every PR: `npm run typecheck` reports no more errors than `development`, `npm run build` passes, and the change is clicked through on testing-admin with an account that has, and one that lacks, the permission.
+Every PR: `npm test` passes, `npm run typecheck` reports no more errors than `development`, `npm run build` passes, and the change is clicked through on testing-admin with an account that has, and one that lacks, the permission.
 
 ---
 
@@ -218,7 +219,7 @@ Until then, every PR: `npm run typecheck` reports no more errors than `developme
 - [ ] Help text next to each new feature.
 - [ ] Loading, empty and error states.
 - [ ] Money/destructive actions confirm and can't double submit.
-- [ ] `npm run typecheck`: no new errors. `npm run build` passes. `npm run lint` clean for the files you touched.
+- [ ] `npm test` passes. `npm run typecheck`: no new errors. `npm run build` passes. `npm run lint` clean for the files you touched.
 - [ ] Checked on testing-admin.travelmateglo.com with and without the permission.
 - [ ] No secrets, tokens or personal data in code, logs or screenshots.
 
@@ -232,9 +233,9 @@ Fix these step by step; never add to them.
 |---|---|
 | 132 TypeScript errors on `development` (24 Dec 2026), mostly `components/molecues` and `hooks/api` | Count only goes down; at 0, remove `typescript.ignoreBuildErrors` from `next.config.ts` |
 | `eslint.ignoreDuringBuilds: true`, and `rules-of-hooks`, `exhaustive-deps`, `no-explicit-any`, `jsx-key` turned off | Turn them back on one at a time, fixing what each reports, then lint in the build |
-| No tests | Add Vitest + RTL + MSW, then Playwright for the critical flows |
+| Tests only for QR codes so far (Vitest + RTL + MSW set up 24 Dec 2026) | Tests for each domain as it moves to `features/`; Playwright for the critical flows |
 | The shared Axios instance lives in `hooks/initializers/` (services import from hooks) | Move it to `src/lib/api-client.ts` (re-export the old path until callers move) |
-| Hand-written loading/error state in `hooks/api/*` | TanStack Query as each domain moves to `features/` |
+| Hand-written loading/error state in `hooks/api/*` (TanStack Query is installed; QR codes use it) | TanStack Query as each domain moves to `features/` |
 | Legacy folders (`services`, `hooks/api`, `components/molecues` (sic), `components/pages`, `components/reuseables`, `widgets`) | Move domain by domain into `features/<domain>` |
 | `chart.js` / `react-chartjs-2` installed but unused | Remove |
 | Mixed route casing (`/Dashboard` vs `/dashboard`) | Keep `/Dashboard` for existing links; new routes lower-case under it |

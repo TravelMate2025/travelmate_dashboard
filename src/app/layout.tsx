@@ -2,10 +2,7 @@ import type React from "react";
 import type { Metadata } from "next";
 // import { Inter } from "next/font/google";
 import "./globals.css";
-import DashboardLayout from "./dashboard-layout";
-import NextTopLoader from "nextjs-toploader";
-import { AuthContextWrapper } from "@/context/AuthContext";
-import { Toaster } from "@/components/ui/sonner";
+import { AppProviders } from "./providers";
 
 // const inter = Inter({ subsets: ["latin"] });
 
@@ -22,11 +19,9 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body suppressHydrationWarning>
-        <NextTopLoader color="#151357" height={5} />
-        <AuthContextWrapper>
+        <AppProviders>
           <div className="">{children}</div>
-        </AuthContextWrapper>
-        <Toaster richColors />
+        </AppProviders>
       </body>
     </html>
   );
