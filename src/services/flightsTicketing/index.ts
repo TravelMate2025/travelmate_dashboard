@@ -139,8 +139,15 @@ export const TicketingQueueService = {
     return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/handoff`, {}, { timeout: 120000 })).data;
   },
   /** airline_reference: the consolidator's own booking reference, when it rebooked in its system. */
-  async markTicketed(id: string, tickets: { travelerId: string; number: string }[], airline_reference?: string) {
-    const body = airline_reference ? { tickets, airline_reference } : { tickets };
+  async markTicketed(
+    id: string,
+    tickets: { travelerId: string; number: string }[],
+    airline_reference?: string,
+    /** Real earnings: the issuing consolidator and exactly what we paid it (optional). */
+    cost?: { consolidator_id: number; amount: string; currency: string } | null,
+  ) {
+    const body: Record<string, unknown> = airline_reference ? { tickets, airline_reference } : { tickets };
+    if (cost) Object.assign(body, { consolidator_id: cost.consolidator_id, consolidator_cost: cost.amount, consolidator_cost_currency: cost.currency });
     return (await instance.post<ActionResult>(`${env.api.flightsTicketingQueue}/${id}/mark-ticketed`, body)).data;
   },
   /** Manual handoff: staff sent the PNR to this consolidator. */

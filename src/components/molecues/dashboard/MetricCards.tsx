@@ -1,5 +1,6 @@
 import React from "react";
 import { HomeSummary, StatCard, TimeFilterDropdown } from "@/app/Dashboard/page";
+import { MoneyFlowCards, earnedNote } from "@/features/reports";
 
 const naira = (value?: number) => {
   const n = Number(value || 0);
@@ -25,9 +26,11 @@ const Statistics = ({
       <StatCard title="Customers paid" value={naira(summary?.total_revenue)} icon="/assets/icons/ana-revenue.svg" />
       <StatCard title="What we earned" value={naira(summary?.total_earned)} icon="/assets/icons/ana-revenue.svg" />
     </div>
+    <MoneyFlowCards summary={summary} />
     <p className="text-[12px] text-[#4E4F52]">
-      For the period chosen, in naira at the exchange rate of the day each customer paid; refunds taken off. &quot;What we
-      earned&quot; is our markup on flights. Full details on Report &amp; Analytics.
+      For the period chosen, in naira at the exchange rate of the day each customer paid. &quot;Customers paid&quot; is
+      after refunds. &quot;What we earned&quot;: {earnedNote(summary?.cost_not_recorded_bookings)} Full details on Report &amp;
+      Analytics.
     </p>
   </div>
 );

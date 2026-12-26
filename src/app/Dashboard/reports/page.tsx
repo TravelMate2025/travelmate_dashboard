@@ -35,6 +35,7 @@ import { useAuthContext } from "@/context/AuthContext";
 import { showErrorToast, showSuccessToast } from "@/utils/toasters";
 import { exportStats, fetchReports } from "@/services/reports";
 import { useMyAccess } from "@/hooks/api/admin/access";
+import { DEFAULT_PERIOD, MoneyFlowCards, earnedNote, periodRange, showsGrowth, type ReportPeriod } from "@/features/reports";
 
 type Summary = {
   booking_growth_percentage: number;
@@ -48,6 +49,10 @@ type Summary = {
   earned_growth_percentage?: number;
   unconverted_bookings?: number;
   earned_not_recorded_bookings?: number;
+  total_received?: number;
+  total_refunded?: number;
+  cancelled_bookings?: number;
+  cost_not_recorded_bookings?: number;
 };
 
 type Breakdown = {
@@ -83,7 +88,7 @@ export default function ReportsPage() {
     []
   );
   const [bookingTrendsData, setBookingTrendsData] = useState<Breakdown[]>([]);
-  const [selectedOption, setSelectedOption] = useState("This Week");
+  const [selectedOption, setSelectedOption] = useState<string>(DEFAULT_PERIOD);
 
   const formatCurrency = useCallback((value: number) => {
     if (value >= 1_000_000) {
@@ -98,55 +103,13 @@ export default function ReportsPage() {
     const breakdownBaseUrl = env.api.reportBookingsBreakdown;
     const combinedBaseUrl = env.api.reportBookingsCombined;
     const summaryBaseUrl = env.api.reportSummary;
-    const toYMD = (date: Date) => {
-      const y = date.getFullYear();
-      const m = String(date.getMonth() + 1).padStart(2, "0");
-      const d = String(date.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
+    // Shared with the dashboard home (features/reports): All time included
+    const { start, end, groupBy } = periodRange(selectedOption as ReportPeriod);
+    const params = {
+      breakdown: `${breakdownBaseUrl}?start=${start}&end=${end}&group_by=${groupBy}`,
+      summary: `${summaryBaseUrl}?start=${start}&end=${end}`,
+      combined: `${combinedBaseUrl}?start=${start}&end=${end}&group_by=${groupBy}`,
     };
-    const today = new Date();
-    const startOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
-    const startOfYear = new Date(today.getFullYear(), 0, 1);
-    const startOfWeek = new Date(today);
-    const dayOfWeek = startOfWeek.getDay();
-    const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
-    startOfWeek.setDate(startOfWeek.getDate() - diffToMonday);
-    const start = toYMD(startOfWeek);
-    const monthStart = toYMD(startOfMonth);
-    const yearStart = toYMD(startOfYear);
-    const end = toYMD(today);
-
-    const params = { breakdown: "", combined: "", summary: "" };
-
-    switch (selectedOption) {
-      case "This Week": {
-        params.breakdown = `${breakdownBaseUrl}?start=${start}&end=${end}&group_by=day`;
-        params.summary = `${summaryBaseUrl}?start=${start}&end=${end}`;
-        params.combined = `${combinedBaseUrl}?start=${start}&end=${end}&group_by=day`;
-        break;
-      }
-      case "This Month": {
-        params.breakdown = `${breakdownBaseUrl}?start=${monthStart}&end=${end}&group_by=day`;
-        params.summary = `${summaryBaseUrl}?start=${monthStart}&end=${end}`;
-        params.combined = `${combinedBaseUrl}?start=${monthStart}&end=${end}&group_by=day`;
-        break;
-      }
-      case "Last 3 Months":
-        params.breakdown = `${breakdownBaseUrl}?months=3`;
-        params.summary = `${summaryBaseUrl}?months=3`;
-        params.combined = `${combinedBaseUrl}?months=3`;
-        break;
-      case "This Year":
-        params.breakdown = `${breakdownBaseUrl}?start=${yearStart}&end=${end}&group_by=month`;
-        params.summary = `${summaryBaseUrl}?start=${yearStart}&end=${end}`;
-        params.combined = `${combinedBaseUrl}?start=${yearStart}&end=${end}&group_by=month`;
-        break;
-      default:
-        params.breakdown = `${breakdownBaseUrl}?months=6`;
-        params.summary = `${summaryBaseUrl}?months=6`;
-        params.combined = `${combinedBaseUrl}?months=6`;
-        break;
-    }
     return params;
   }, [selectedOption]);
 
@@ -306,12 +269,8 @@ export default function ReportsPage() {
     fetchAdminData();
   }, [fetchAdminData]);
 
-  const periodFilter = [
-    "This Week",
-    "This Month",
-    "Last 3 Months",
-    "This Year",
-  ];
+  const periodFilter: ReportPeriod[] = ["This Week", "This Month", "Last 3 Months", "This Year", "All time"];
+  const growth = showsGrowth(selectedOption);
 
   const SkeletonLoader = () => (
     <div className="animate-pulse">
@@ -407,10 +366,11 @@ export default function ReportsPage() {
                     <span className="text-2xl font-bold">
                       {overviewData?.total_users?.toLocaleString() ?? 0}
                     </span>
-                    <span className="ml-2 text-sm text-green-600">
-                      {overviewData?.user_growth_percentage ?? 0}% from last
-                      period
-                    </span>
+                    {growth && (
+                      <span className="ml-2 text-sm text-green-600">
+                        {overviewData?.user_growth_percentage ?? 0}% from last period
+                      </span>
+                    )}
                     <p className="text-[12px] text-muted-foreground mt-1">
                       Sign-ups in this period. {overviewData?.total_customers?.toLocaleString() ?? 0} customer accounts in all.
                     </p>
@@ -430,10 +390,11 @@ export default function ReportsPage() {
                     <span className="text-2xl font-bold">
                       {overviewData?.total_bookings?.toLocaleString() ?? 0}
                     </span>
-                    <span className="ml-2 text-sm text-blue-600">
-                      {overviewData?.booking_growth_percentage ?? 0}% from last
-                      period
-                    </span>
+                    {growth && (
+                      <span className="ml-2 text-sm text-blue-600">
+                        {overviewData?.booking_growth_percentage ?? 0}% from last period
+                      </span>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -451,10 +412,11 @@ export default function ReportsPage() {
                       <span className="text-2xl font-bold">
                         {formatCurrency(overviewData?.total_revenue ?? 0)}
                       </span>
-                      <span className="ml-2 text-sm text-orange-600">
-                        {overviewData?.revenue_growth_percentage ?? 0}% from
-                        last period
-                      </span>
+                      {growth && (
+                        <span className="ml-2 text-sm text-orange-600">
+                          {overviewData?.revenue_growth_percentage ?? 0}% from last period
+                        </span>
+                      )}
                       <p className="text-[12px] text-muted-foreground mt-1">Everything customers paid, less refunds.</p>
                     </div>
                   </CardContent>
@@ -474,10 +436,14 @@ export default function ReportsPage() {
                       <span className="text-2xl font-bold">
                         {formatCurrency(overviewData?.total_earned ?? 0)}
                       </span>
-                      <span className="ml-2 text-sm text-emerald-700">
-                        {overviewData?.earned_growth_percentage ?? 0}% from last period
-                      </span>
-                      <p className="text-[12px] text-muted-foreground mt-1">Our markup on flights. Hotels and transfers aren&apos;t included: the partner sets their price.</p>
+                      {growth && (
+                        <span className="ml-2 text-sm text-emerald-700">
+                          {overviewData?.earned_growth_percentage ?? 0}% from last period
+                        </span>
+                      )}
+                      <p className="text-[12px] text-muted-foreground mt-1">
+                        What we kept on flights after the consolidator and Flutterwave&apos;s fee.
+                      </p>
                     </div>
                   </CardContent>
                 </Card>
@@ -485,11 +451,15 @@ export default function ReportsPage() {
             </div>
 
             {showMoney && (
-              <p className="text-[12px] text-muted-foreground -mt-4 mb-6">
+              <div className="-mt-4 mb-6">
+                <MoneyFlowCards summary={overviewData ?? null} />
+              </div>
+            )}
+
+            {showMoney && (
+              <p className="text-[12px] text-muted-foreground -mt-2 mb-6">
                 All amounts are in naira, converted at the exchange rate of the day the customer paid. A booking counts on the day it was paid;
-                cancelled bookings don&apos;t count, and refunds are taken off.
-                {(overviewData?.earned_not_recorded_bookings ?? 0) > 0 &&
-                  ` ${overviewData?.earned_not_recorded_bookings} hotel or transfer booking(s) in this period have no markup recorded.`}
+                cancelled bookings don&apos;t count, and refunds are taken off. {earnedNote(overviewData?.cost_not_recorded_bookings)}
                 {(overviewData?.unconverted_bookings ?? 0) > 0 &&
                   ` ${overviewData?.unconverted_bookings} booking(s) are left out of the money totals: no exchange rate for their currency.`}
               </p>
