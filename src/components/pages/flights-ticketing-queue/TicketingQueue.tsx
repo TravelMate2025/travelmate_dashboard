@@ -10,11 +10,13 @@ import ConfirmCancellationDialog from "./ConfirmCancellationDialog";
 import MarkSentDialog, { copyText } from "./MarkSentDialog";
 import ReleasePnrDialog from "./ReleasePnrDialog";
 import RefundDialog from "./RefundDialog";
+import { RecordCostDialog } from "@/features/flight-earnings";
 
 const th = "px-3 py-3 text-left text-[12px] lg:text-[13px] font-[500] text-[#181818]";
 const td = "px-3 py-3 text-[12px] lg:text-[13px] text-[#181818] align-top";
 const FILTERS = [
   ["PAID,TICKETING", "Waiting for tickets", "Every paid booking that doesn't have all its e-tickets yet. The ones the airline will cancel soonest are at the top."],
+  ["COST_TO_RECORD", "Cost to record", "Ticketed bookings without the consolidator's cost: usually tickets the system picked up from Amadeus by itself, so nobody entered it. Use Record cost with the amount the consolidator told you. Until then the booking isn't in \"What we earned\". Oldest ticket first."],
   ["NOT_TICKETED", "Not ticketed in time", "Paid bookings nobody ticketed before the deadline, so Amadeus cancelled the PNR and the airline released the seats. The customer has been told we'll contact them. Either ask a consolidator to rebook the same trip (Copy details) and then use Enter tickets with the new ticket numbers and reference, or use Refund."],
   ["REFUND_FAILED", "Refunds to send again", "Refunds Flutterwave refused, usually \"Insufficient Wallet Balance\": our Flutterwave balance in that currency was too low. The customer has been told the refund is delayed. Top up the balance (or turn off automatic payout), then use Send refund again. For a booking not ticketed in time you can also change the amount there."],
   ["TO_SEND", "To send", "Paid bookings a staff member still has to send to a consolidator (\"Staff send the PNR by hand\"). Press Send, pass the details to one of the consolidators, then mark it sent. Send these first: the ones the airline will cancel soonest are at the top."],
@@ -33,6 +35,7 @@ const ACTIONS = [
   ["Copy details", "Copies those details straight away, without opening Send."],
   ["Refund", "Only for bookings not ticketed in time: choose the full amount (the default: it was our failure, so we keep no Flutterwave fee) or the amount less the Flutterwave fee with a reason. Closes the booking and emails the customer. Needs Flights Operations and Finance."],
   ["Send refund again", "For a refund Flutterwave refused: sends it again once the balance is topped up. For a booking not ticketed in time you can switch between the full amount and the amount less the fee. Never also refund from the Flutterwave dashboard."],
+  ["Record cost", "In Cost to record: choose the consolidator that issued the ticket and enter exactly what we paid them. The dashboard then shows what we really kept on the booking."],
   ["Release our PNR", "Only after a consolidator on another system has ticketed in theirs: cancels our own Amadeus booking so the airline doesn't hold the same people twice. The customer isn't refunded or told."],
 ] as const;
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
@@ -65,6 +68,8 @@ const TicketingQueue = () => {
   const [refunding, setRefunding] = useState<{ row: QueueRow; mode: "refund" | "retry" } | null>(null);
   const [queue, setQueue] = useState<ConsolidatorQueueItem[] | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
+  const [costing, setCosting] = useState<QueueRow | null>(null);
+  const [costsToRecord, setCostsToRecord] = useState<number | null>(null);
   const canRefund = Boolean(useMyAccess()?.can.flights_refunds);
 
   const load = useCallback(async () => {
@@ -74,6 +79,8 @@ const TicketingQueue = () => {
     } catch (e) {
       setError(ticketingErrorMessage(e));
     }
+    // The tab's count, so a missing cost is seen from any tab
+    TicketingQueueService.list("COST_TO_RECORD", 1).then((p) => setCostsToRecord(p.count)).catch(() => setCostsToRecord(null));
   }, [filter, page]);
   useEffect(() => { load(); }, [load]);
 
@@ -118,6 +125,11 @@ const TicketingQueue = () => {
           <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => { setFilter(value); setPage(1); }}
             className={`rounded-full px-4 py-2 text-[13px] font-[500] border ${filter === value ? "bg-[#023E8A] text-white border-[#023E8A]" : "bg-white text-[#181818] border-[#DEDFE1]"}`}>
             {label}
+            {value === "COST_TO_RECORD" && costsToRecord ? (
+              <span aria-label={`${costsToRecord} to record`} className="ml-2 rounded-full bg-[#B45309] px-2 py-0.5 text-[11px] font-[600] text-white">
+                {costsToRecord}
+              </span>
+            ) : null}
           </button>
         ))}
       </div>
@@ -165,6 +177,9 @@ const TicketingQueue = () => {
                   {r.airline_reference && r.manual && <div className="mt-1 text-[#4E4F52]">Customer&apos;s reference <span className="font-mono">{r.airline_reference}</span></div>}
                   {r.pnr_released && <div className="mt-1 text-[#4E4F52]">Our PNR released by {r.pnr_released.by}, {when(r.pnr_released.at)}</div>}
                   {r.can_release_pnr && <div className="mt-1 text-[#B45309] max-w-[240px]">Our PNR still holds the seats: release it</div>}
+                  {filter === "COST_TO_RECORD" && (
+                    <div className="mt-1 font-[600] text-[#B45309] max-w-[240px]">Consolidator cost not recorded · ticketed {when(r.ticketed_at)}</div>
+                  )}
                   {r.state === "TICKETED" && (
                     <div className={`mt-1 ${r.in_void_window ? "text-[#2D9C5E]" : "text-[#4E4F52]"}`}>
                       {r.in_void_window ? "Void window open (today)" : "Void window closed"}
@@ -208,6 +223,10 @@ const TicketingQueue = () => {
                     )}
                     {r.state === "NOT_TICKETED" && r.send_details && (
                       <button type="button" onClick={() => copyText(r.send_details!)} title={ACTIONS[5][1]} className="border border-[#023E8A] text-[#023E8A] rounded-[6px] px-3 py-1.5">Copy details</button>
+                    )}
+                    {r.cost_recorded === false && r.ticketed_at && (
+                      <button type="button" onClick={() => setCosting(r)} title="Choose the consolidator that issued the ticket and enter exactly what we paid them."
+                        className="bg-[#B45309] text-white rounded-[6px] px-3 py-1.5">Record cost</button>
                     )}
                     {(r.state === "PAID" || r.state === "TICKETING" || r.state === "NOT_TICKETED") && (
                       <button type="button" onClick={() => setMarking(r)} title={ACTIONS[2][1]} className="bg-[#023E8A] text-white rounded-[6px] px-3 py-1.5">Enter tickets</button>
@@ -285,6 +304,10 @@ const TicketingQueue = () => {
           onOpenChange={(o) => !o && setRefunding(null)}
           onDone={load}
         />
+      )}
+
+      {costing && (
+        <RecordCostDialog bookingId={costing.id} reference={costing.reference} onOpenChange={(o) => !o && setCosting(null)} onSaved={load} />
       )}
 
       {marking && (

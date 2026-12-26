@@ -62,6 +62,8 @@ export type QueueRow = {
   paid_amount: string | null;
   paid_currency: string | null;
   ticketed_at: string | null;
+  /** Real earnings: whether staff recorded what we paid the issuing consolidator. */
+  cost_recorded?: boolean;
   in_void_window: boolean;
   /** Paid, not ticketed by its deadline (Amadeus cancelled the PNR): rebook it or refund in full. */
   not_ticketed?: boolean;
