@@ -57,6 +57,11 @@ const stateLabel = (r: QueueRow) =>
 /** Paid flight bookings waiting for tickets (flights_plan.md F6): deadline first, with the actions staff need. */
 const TicketingQueue = () => {
   const [filter, setFilter] = useState<string>(FILTERS[0][0]);
+  // Alerts link straight to a tab (e.g. ?tab=COST_TO_RECORD); only known tabs are accepted
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get("tab");
+    if (wanted && FILTERS.some(([value]) => value === wanted)) setFilter(wanted);
+  }, []);
   const [page, setPage] = useState(1);
   const [data, setData] = useState<QueuePage | null>(null);
   const [error, setError] = useState<string | null>(null);
