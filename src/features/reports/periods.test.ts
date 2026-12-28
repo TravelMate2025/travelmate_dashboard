@@ -31,5 +31,7 @@ describe("money", () => {
     expect(earnedNote(0)).not.toMatch(/no consolidator cost/);
     expect(earnedNote(1)).toMatch(/1 flight booking in this period has no consolidator cost yet and isn't in this figure/);
     expect(earnedNote(3)).toMatch(/3 flight bookings in this period have no consolidator cost yet/);
+    expect(earnedNote(0, 1)).toMatch(/1 paid flight booking isn't ticketed or refunded yet, so it isn't in this figure/);
+    expect(earnedNote(0, 2)).toMatch(/2 paid flight bookings aren't ticketed or refunded yet, so they aren't/);
   });
 });
