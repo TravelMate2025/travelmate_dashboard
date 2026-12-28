@@ -29,7 +29,7 @@ const Statistics = ({
     <MoneyFlowCards summary={summary} />
     <p className="text-[12px] text-[#4E4F52]">
       For the period chosen, in naira at the exchange rate of the day each customer paid. &quot;Customers paid&quot; is
-      after refunds. &quot;What we earned&quot;: {earnedNote(summary?.cost_not_recorded_bookings)} Full details on Report &amp;
+      after refunds. &quot;What we earned&quot;: {earnedNote(summary?.cost_not_recorded_bookings, summary?.awaiting_ticket_or_refund_bookings)} Full details on Report &amp;
       Analytics.
     </p>
   </div>
