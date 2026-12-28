@@ -2,6 +2,7 @@
 import React, { useState } from "react";
 import { GridValues } from "../../reuseables";
 import { RefundAmountChoice, RefundOptions } from "@/services/flightsTicketing";
+import { EarningsPanel, type Earnings } from "@/features/flight-earnings";
 import RefundDialog from "@/components/pages/flights-ticketing-queue/RefundDialog";
 import { useMyAccess } from "@/hooks/api/admin/access";
 
@@ -30,6 +31,8 @@ export type AirlineOrderData = {
   /** Extra bags bought (F9), in the booking currency. */
   bags?: { id: string; itineraryIndex: number; quantity: number; weightKg: number | null; price: { amount: string; currency: string }; travelerIds: string[] }[];
   price_change: { previous: { amount: string; currency: string }; current: { amount: string; currency: string }; direction: string } | null;
+  /** Real earnings: issuing consolidator, what we paid it, what we kept (backend services/earnings.py). */
+  earnings?: Earnings | null;
   failure: { stage: string; reason: string } | null;
   handoff?: { method?: string; office?: string; queue?: string; at?: string; error?: string; last_checked_at?: string; deadline_alerted?: string } | null;
   tickets?: { number: string; type: string; status: string; travelerId: string | null; traveler: string | null; source: string | null; issued_at: string | null }[];
@@ -117,7 +120,9 @@ const statusClass = (s: string | null) =>
   s === "CONFIRMED" ? "text-[#2D9C5E] bg-[#2D9C5E1A]" : s ? "text-[#E74C3C] bg-[#E74C3C1A]" : "text-[#4E4F52] bg-gray-100";
 
 const AirlineOrder = ({ data: initial }: { data: AirlineOrderData }) => {
-  const canRefund = Boolean(useMyAccess()?.can.flights_refunds);
+  const access = useMyAccess();
+  const canRefund = Boolean(access?.can.flights_refunds);
+  const canRunFlights = Boolean(access?.can.flights_operations);
   const [data, setData] = useState(initial);
   const [retrying, setRetrying] = useState(false);
   const airlineRecords = data.associated_records.filter((r) => r.system !== "GDS");
@@ -182,6 +187,15 @@ const AirlineOrder = ({ data: initial }: { data: AirlineOrderData }) => {
           <GridValues title="Our markup" value={`${data.price.markup_amount} ${data.price.customer_currency}${data.price.markup_label ? ` (${data.price.markup_label})` : ""}`} />
           <GridValues title="Payable" value={data.payable.map((p) => `${p.total} ${p.currency}${p.bags && Number(p.bags) > 0 ? ` (bags ${p.bags})` : ""}`).join(" · ") || "N/A"} />
         </div>
+      )}
+
+      {data.earnings && data.booking_id && (
+        <EarningsPanel
+          bookingId={data.booking_id}
+          earnings={data.earnings}
+          canEdit={canRunFlights}
+          onSaved={(order) => setData(order as AirlineOrderData)}
+        />
       )}
 
       <div>

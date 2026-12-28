@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { TicketingQueueService } from "@/services/flightsTicketing";
 import { ticketingErrorMessage } from "./errorMessage";
 import { showSuccessToast } from "@/utils/toasters";
+import { ConsolidatorCostFields, EMPTY_COST, costProblem, toCostInput, type CostDraft } from "@/features/flight-earnings";
 
 type Props = {
   open: boolean;
@@ -22,16 +23,21 @@ const input = "w-full py-2.5 px-3 border-[#818489] border-[1px] rounded-[8px] ou
 const MarkTicketedDialog = ({ open, onOpenChange, bookingId, reference, travelerIds, askReference = false, onSaved }: Props) => {
   const [numbers, setNumbers] = useState<Record<string, string>>({});
   const [airlineReference, setAirlineReference] = useState("");
+  const [cost, setCost] = useState<CostDraft>(EMPTY_COST);
+  const allEntered = travelerIds.every((t) => numbers[t]?.trim());
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Required with the last ticket (consolidators say their charge at ticketing); the server checks too
+    const problem = costProblem(cost, allEntered);
+    if (problem) return setError(problem);
     setSaving(true);
     setError(null);
     const tickets = travelerIds.filter((t) => numbers[t]?.trim()).map((t) => ({ travelerId: t, number: numbers[t].trim() }));
     try {
-      const res = await TicketingQueueService.markTicketed(bookingId, tickets, airlineReference.trim() || undefined);
+      const res = await TicketingQueueService.markTicketed(bookingId, tickets, airlineReference.trim() || undefined, toCostInput(cost));
       showSuccessToast({ message: res.result === "ticketed" ? "All travellers ticketed" : "Ticket numbers saved" });
       onSaved();
       onOpenChange(false);
@@ -65,6 +71,12 @@ const MarkTicketedDialog = ({ open, onOpenChange, bookingId, reference, traveler
               </span>
             </label>
           )}
+          <ConsolidatorCostFields value={cost} onChange={setCost} />
+          <p className="text-[12px] text-[#4E4F52] -mt-2">
+            {allEntered
+              ? "Required: this completes the tickets. Enter what the consolidator told you they charged."
+              : "Needed with the last ticket. If some travellers' tickets aren't issued yet, you can enter it then."}
+          </p>
           {error && <p role="alert" className="text-[14px] text-red-600">{error}</p>}
           <div className="flex justify-end gap-3">
             <button type="button" onClick={() => onOpenChange(false)} className="text-[#023E8A] border-[1px] border-[#023E8A] font-[500] rounded-[8px] px-5 py-2.5">Cancel</button>

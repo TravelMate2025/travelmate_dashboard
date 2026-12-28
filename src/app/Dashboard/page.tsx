@@ -17,21 +17,8 @@ import { useMyAccess } from "@/hooks/api/admin/access";
 import instance from "@/hooks/initializers/useAxiosDefaults";
 import env from "@/config/env";
 import Statistics from "@/components/molecues/dashboard/MetricCards";
+import { DEFAULT_PERIOD, HOME_PERIODS, periodRange, type ReportPeriod } from "@/features/reports";
 
-type Period = "This Week" | "This Month" | "This Year";
-
-const ymd = (d: Date) =>
-  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-/** The period's dates (to today) and how the chart groups it. */
-const periodRange = (period: Period) => {
-  const today = new Date();
-  const start = new Date(today);
-  if (period === "This Week") start.setDate(today.getDate() - ((today.getDay() + 6) % 7)); // Monday
-  if (period === "This Month") start.setDate(1);
-  if (period === "This Year") start.setMonth(0, 1);
-  return { start: ymd(start), end: ymd(today), groupBy: period === "This Year" ? "month" : "day" };
-};
 
 /** Dashboard home: figures and chart (Reports & Analytics), recent paid
  *  bookings (Bookings) and latest support messages (Chat / Support & Tickets).
@@ -47,17 +34,17 @@ const page = () => {
   const [summary, setSummary] = useState<HomeSummary | null>(null);
   const [trend, setTrend] = useState<WeeklyDataPoint[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedOption, setSelectedOption] = useState<string>("This Week");
+  const [selectedOption, setSelectedOption] = useState<string>(DEFAULT_PERIOD);
 
   useEffect(() => {
     if (!accessToken || !access) return;
     let live = true;
-    const { start, end, groupBy } = periodRange(selectedOption as Period);
+    const { start, end, groupBy } = periodRange(selectedOption as ReportPeriod);
     const label = (raw: string) => {
       const d = new Date(raw);
       if (isNaN(d.getTime())) return raw;
       return groupBy === "month"
-        ? d.toLocaleString("en-GB", { month: "short" })
+        ? d.toLocaleString("en-GB", { month: "short", year: "2-digit" })
         : d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
     };
     setLoading(true);
@@ -267,7 +254,7 @@ export const TimeFilterDropdown = ({
   selectedOption: string;
   setSelectedOption: (value: string) => void;
 }) => {
-  const options = ["This Week", "This Month", "This Year"];
+  const options = HOME_PERIODS;
   return (
     <div className="relative">
       <DropdownMenu>
@@ -326,6 +313,10 @@ export type HomeSummary = {
   total_earned?: number;
   booking_growth_percentage?: number;
   revenue_growth_percentage?: number;
+  total_received?: number;
+  total_refunded?: number;
+  cancelled_bookings?: number;
+  cost_not_recorded_bookings?: number;
 };
 
 export type MessageProps = {
