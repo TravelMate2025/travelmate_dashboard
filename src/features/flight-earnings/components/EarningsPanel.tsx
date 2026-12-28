@@ -13,7 +13,8 @@ const naira = (v: string | null) =>
 
 const STATUS_TEXT: Record<Earnings["status"], string> = {
   recorded: "What we kept after paying the consolidator and Flutterwave's fee.",
-  not_ticketed: "No ticket was issued, so no consolidator was paid: we kept only what Flutterwave didn't.",
+  not_ticketed: "No ticket was issued and the customer was refunded: nothing earned (what's left is Flutterwave's fee).",
+  not_settled: "Not ticketed or refunded yet, so nothing is earned: the money is still owed to the airline (once ticketed) or to the customer (if refunded).",
   cost_not_recorded: "Not worked out yet: record what we paid the consolidator below. Until then this booking isn't in \"What we earned\".",
   no_rate: "Can't be worked out: there's no exchange rate for the day the customer paid.",
 };

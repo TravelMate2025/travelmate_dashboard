@@ -17,7 +17,7 @@ export type Earnings = {
   consolidator_cost: string | null;
   markup: string | null;
   we_kept: string | null;
-  status: "recorded" | "not_ticketed" | "cost_not_recorded" | "no_rate";
+  status: "recorded" | "not_ticketed" | "not_settled" | "cost_not_recorded" | "no_rate";
   issuing_consolidator: { id: number; name: string } | null;
   cost_entered: { amount: string; currency: CostCurrency } | null;
   recorded_by: string | null;

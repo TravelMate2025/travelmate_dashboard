@@ -53,6 +53,7 @@ type Summary = {
   total_refunded?: number;
   cancelled_bookings?: number;
   cost_not_recorded_bookings?: number;
+  awaiting_ticket_or_refund_bookings?: number;
 };
 
 type Breakdown = {
@@ -459,7 +460,7 @@ export default function ReportsPage() {
             {showMoney && (
               <p className="text-[12px] text-muted-foreground -mt-2 mb-6">
                 All amounts are in naira, converted at the exchange rate of the day the customer paid. A booking counts on the day it was paid;
-                cancelled bookings don&apos;t count, and refunds are taken off. {earnedNote(overviewData?.cost_not_recorded_bookings)}
+                cancelled bookings don&apos;t count, and refunds are taken off. {earnedNote(overviewData?.cost_not_recorded_bookings, overviewData?.awaiting_ticket_or_refund_bookings)}
                 {(overviewData?.unconverted_bookings ?? 0) > 0 &&
                   ` ${overviewData?.unconverted_bookings} booking(s) are left out of the money totals: no exchange rate for their currency.`}
               </p>

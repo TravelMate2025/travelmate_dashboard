@@ -317,6 +317,7 @@ export type HomeSummary = {
   total_refunded?: number;
   cancelled_bookings?: number;
   cost_not_recorded_bookings?: number;
+  awaiting_ticket_or_refund_bookings?: number;
 };
 
 export type MessageProps = {
