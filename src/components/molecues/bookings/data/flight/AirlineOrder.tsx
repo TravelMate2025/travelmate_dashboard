@@ -3,6 +3,7 @@ import React, { useState } from "react";
 import { GridValues } from "../../reuseables";
 import { RefundAmountChoice, RefundOptions } from "@/services/flightsTicketing";
 import { EarningsPanel, type Earnings } from "@/features/flight-earnings";
+import { DocumentsPanel, type FlightDocument } from "@/features/flight-documents";
 import RefundDialog from "@/components/pages/flights-ticketing-queue/RefundDialog";
 import { useMyAccess } from "@/hooks/api/admin/access";
 
@@ -33,6 +34,8 @@ export type AirlineOrderData = {
   price_change: { previous: { amount: string; currency: string }; current: { amount: string; currency: string }; direction: string } | null;
   /** Real earnings: issuing consolidator, what we paid it, what we kept (backend services/earnings.py). */
   earnings?: Earnings | null;
+  /** Receipts and e-tickets emailed to the customer (backend documents.py). */
+  documents?: FlightDocument[];
   failure: { stage: string; reason: string } | null;
   handoff?: { method?: string; office?: string; queue?: string; at?: string; error?: string; last_checked_at?: string; deadline_alerted?: string } | null;
   tickets?: { number: string; type: string; status: string; travelerId: string | null; traveler: string | null; source: string | null; issued_at: string | null }[];
@@ -195,6 +198,16 @@ const AirlineOrder = ({ data: initial }: { data: AirlineOrderData }) => {
           earnings={data.earnings}
           canEdit={canRunFlights}
           onSaved={(order) => setData(order as AirlineOrderData)}
+        />
+      )}
+
+      {data.booking_id && data.documents && (
+        <DocumentsPanel
+          bookingId={data.booking_id}
+          reference={data.reference}
+          documents={data.documents}
+          canResend={canRunFlights}
+          onResent={(order) => setData(order as AirlineOrderData)}
         />
       )}
 
