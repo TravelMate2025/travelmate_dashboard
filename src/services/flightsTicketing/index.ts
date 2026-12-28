@@ -67,6 +67,8 @@ export type QueueRow = {
   in_void_window: boolean;
   /** Paid, not ticketed by its deadline (Amadeus cancelled the PNR): rebook it or refund in full. */
   not_ticketed?: boolean;
+  /** Not ticketed in time (nothing refunded yet), or a refund Flutterwave refused: staff may record a refund they paid by hand. */
+  can_record_outside_refund?: boolean;
   /** CANCELLATION_REQUESTED only (F8): what the customer asked for. */
   cancellation: { kind: "VOID" | "AIRLINE_REFUND" | string; reason: string; requested_at: string; estimate: string | null } | null;
   /** Flutterwave's fee on the payment, taken off every refund (customers bear it). */

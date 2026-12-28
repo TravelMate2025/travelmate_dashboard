@@ -11,6 +11,7 @@ import MarkSentDialog, { copyText } from "./MarkSentDialog";
 import ReleasePnrDialog from "./ReleasePnrDialog";
 import RefundDialog from "./RefundDialog";
 import { RecordCostDialog } from "@/features/flight-earnings";
+import { RecordOutsideRefundDialog } from "@/features/outside-refund";
 
 const th = "px-3 py-3 text-left text-[12px] lg:text-[13px] font-[500] text-[#181818]";
 const td = "px-3 py-3 text-[12px] lg:text-[13px] text-[#181818] align-top";
@@ -36,6 +37,7 @@ const ACTIONS = [
   ["Refund", "Only for bookings not ticketed in time: choose the full amount (the default: it was our failure, so we keep no Flutterwave fee) or the amount less the Flutterwave fee with a reason. Closes the booking and emails the customer. Needs Flights Operations and Finance."],
   ["Send refund again", "For a refund Flutterwave refused: sends it again once the balance is topped up. For a booking not ticketed in time you can switch between the full amount and the amount less the fee. Never also refund from the Flutterwave dashboard."],
   ["Record cost", "In Cost to record: choose the consolidator that issued the ticket and enter exactly what we paid them. The dashboard then shows what we really kept on the booking."],
+  ["Refunded outside TravelMate", "When you paid the customer back yourself (bank transfer, cash) instead of through Flutterwave: records the amount, day and how, closes the booking as refunded and can email a refund receipt. No money is sent. Only for bookings not ticketed in time, or whose Flutterwave refund was refused. Needs Flights Operations and Finance."],
   ["Release our PNR", "Only after a consolidator on another system has ticketed in theirs: cancels our own Amadeus booking so the airline doesn't hold the same people twice. The customer isn't refunded or told."],
 ] as const;
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "—");
@@ -74,6 +76,7 @@ const TicketingQueue = () => {
   const [queue, setQueue] = useState<ConsolidatorQueueItem[] | null>(null);
   const [queueError, setQueueError] = useState<string | null>(null);
   const [costing, setCosting] = useState<QueueRow | null>(null);
+  const [outside, setOutside] = useState<QueueRow | null>(null);
   const [costsToRecord, setCostsToRecord] = useState<number | null>(null);
   const canRefund = Boolean(useMyAccess()?.can.flights_refunds);
 
@@ -246,6 +249,11 @@ const TicketingQueue = () => {
                     ) : (
                       <span className="text-[12px] text-[#4E4F52]">Refunding needs a role with both Flights Operations and Finance. Ask a flights supervisor.</span>
                     ))}
+                    {r.can_record_outside_refund && canRefund && (
+                      <button type="button" onClick={() => setOutside(r)}
+                        title="You paid the customer back yourself (bank transfer, cash): record it so the booking closes and isn't refunded again."
+                        className="border border-[#023E8A] text-[#023E8A] rounded-[6px] px-3 py-1.5">Refunded outside TravelMate</button>
+                    )}
                     {r.can_release_pnr && (
                       <button type="button" onClick={() => setReleasing(r)} title={ACTIONS[8][1]} className="border border-red-600 text-red-600 rounded-[6px] px-3 py-1.5">Release our PNR</button>
                     )}
@@ -308,6 +316,18 @@ const TicketingQueue = () => {
           currentAmount={refunding.row.refund ? `${refunding.row.refund.amount} ${refunding.row.refund.currency}` : undefined}
           onOpenChange={(o) => !o && setRefunding(null)}
           onDone={load}
+        />
+      )}
+
+      {outside && (
+        <RecordOutsideRefundDialog
+          bookingId={outside.id}
+          reference={outside.reference}
+          paid={outside.paid_amount ?? outside.amount}
+          currency={outside.paid_currency ?? outside.currency}
+          settled={outside.paid_amount && outside.gateway_fee ? (Number(outside.paid_amount) - Number(outside.gateway_fee)).toFixed(2) : null}
+          onOpenChange={(o) => !o && setOutside(null)}
+          onSaved={load}
         />
       )}
 
